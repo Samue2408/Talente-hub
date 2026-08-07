@@ -35,7 +35,21 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	"r2_buckets": [
+		{
+			"bucket_name": "talente-hub-cvs",
+			"binding": "talente_hub_cvs"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "talente-hub-db",
+			"database_id": "82fec09a-2fc8-495e-a688-ed089eee0566",
+			"migrations_dir": "migrations"
+		}
+	],
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

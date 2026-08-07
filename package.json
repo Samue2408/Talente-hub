@@ -10,7 +10,12 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
+    "db:migrate:create": "wrangler d1 migrations create talente-hub-db",
+    "db:migrate:list:local": "wrangler d1 migrations list talente-hub-db --local",
+    "db:migrate:list:prod": "wrangler d1 migrations list talente-hub-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply talente-hub-db --local",
+    "db:migrate:prod": "wrangler d1 migrations apply talente-hub-db --remote"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.19.9",
