@@ -1,26 +1,38 @@
 "use client";
 
-import dynamic from 'next/dynamic';
-import dynamicIconImports from 'lucide-react/dynamicIconImports';
+import { 
+  HelpCircle, 
+  House,  
+  BookUser,
+  Search,
+  Link,
+  User,
+  Lock, LogOut
+} from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
-// 1. Definimos los tipos para que TypeScript valide que el texto es un icono real
+const iconMap = {
+  'house': House,
+  'book-user': BookUser,
+  'search': Search,
+  'link': Link,
+  'user': User,
+  'lock': Lock,
+  'log-out': LogOut
+};
+
 interface IconoDinamicoProps extends Omit<LucideProps, 'ref'> {
-  name: string; // El texto que viene de tu API/Base de datos
+  name: string;
 }
 
 export default function IconsByName({ name, ...props }: IconoDinamicoProps) {
-  // 2. Validamos si el string coincide con un icono existente en Lucide
-  const isValidIcon = name in dynamicIconImports;
+  // 2. Buscar en el mapa optimizado
+  const LucideIcon = iconMap[name as keyof typeof iconMap];
 
-  if (!isValidIcon) {
-    // Retorna un icono por defecto o null si el texto no es válido
-    const FallbackIcon = dynamic(dynamicIconImports['help-circle']);
-    return <FallbackIcon {...props} />;
+  if (!LucideIcon) {
+    // Retorna el icono por defecto de inmediato sin usar 'dynamic'
+    return <HelpCircle {...props} />;
   }
-
-  // 3. Cargamos dinámicamente el icono solicitado en tiempo de ejecución
-  const LucideIcon = dynamic(dynamicIconImports[name as keyof typeof dynamicIconImports]);
 
   return <LucideIcon {...props} />;
 }

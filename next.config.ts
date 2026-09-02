@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
 	/* config options here */
+	allowedDevOrigins: ['192.168.80.27'],
 	async redirects() {
 		return [
 			{
@@ -10,6 +11,7 @@ const nextConfig: NextConfig = {
 				permanent: true
 			}
 		];
+		
 	}
 };
 

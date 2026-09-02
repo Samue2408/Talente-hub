@@ -2,7 +2,7 @@ export default function Home() {
 
     return (
         <div>
-            <h1>Hello World</h1>
+            <h1 className="font-title">Hellos </h1>
         </div>
     )
 
