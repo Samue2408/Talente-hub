@@ -1,3 +1,7 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+
+
+
 export type UserRole = "SUPERADMIN" | "PSICOLOGA";
 
 export interface User {
@@ -21,10 +25,11 @@ export interface CreateUserInput {
 }
 
 export async function getUserByEmail(
-  db: D1Database,
   email: string,
 ): Promise<User | null> {
-  const result = await db
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const result = await env.DB
     .prepare(
       `
       SELECT
@@ -49,10 +54,11 @@ export async function getUserByEmail(
 }
 
 export async function getUserById(
-  db: D1Database,
   userId: number,
 ): Promise<User | null> {
-  const result = await db
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv; 
+  const result = await env.DB
     .prepare(
       `
       SELECT
@@ -77,10 +83,11 @@ export async function getUserById(
 }
 
 export async function createUser(
-  db: D1Database,
   input: CreateUserInput,
 ): Promise<number> {
-  const role = await db
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const role = await env.DB
     .prepare(
       `
       SELECT id
@@ -96,7 +103,7 @@ export async function createUser(
     throw new Error(`El rol ${input.role} no existe`);
   }
 
-  const result = await db
+  const result = await env.DB
     .prepare(
       `
       INSERT INTO usuarios (
@@ -122,11 +129,12 @@ export async function createUser(
 }
 
 export async function setUserActive(
-  db: D1Database,
   userId: number,
   activo: boolean,
 ): Promise<void> {
-  await db
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  await env.DB
     .prepare(
       `
       UPDATE usuarios

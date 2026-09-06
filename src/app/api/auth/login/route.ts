@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { verifyPassword } from '@/lib/auth/password';
 import { getUserByEmail } from '@/lib/users/users.service';
 
@@ -10,8 +9,6 @@ interface LoginBody {
 
 export async function POST(request: Request) {
   try {
-    const { env: cloudflareEnv } = await getCloudflareContext();
-    const env = cloudflareEnv as CloudflareEnv;
 
     const body = (await request.json()) as LoginBody;
     const email = body.email?.trim().toLowerCase();
@@ -21,19 +18,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Email y contraseña son obligatorios',
+          message: 'Email y contraseña son obligatorios',
         },
         { status: 400 },
       );
     }
 
-    const user = await getUserByEmail(env.DB, email);
+    const user = await getUserByEmail(email);
 
     if (!user) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Credenciales inválidas',
+          message: 'Credenciales inválidas',
         },
         { status: 401 },
       );
@@ -43,7 +40,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Usuario inactivo',
+          message: 'Usuario inactivo',
         },
         { status: 403 },
       );
@@ -55,7 +52,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Credenciales inválidas',
+          message: 'Credenciales inválidas',
         },
         { status: 401 },
       );

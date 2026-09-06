@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { hashPassword } from "@/lib/auth/password";
 import { createUser, getUserByEmail } from "@/lib/users/users.service";
 
@@ -13,9 +12,8 @@ interface CreateAdminBody {
 
 export async function POST(request: Request) {
   try {
-    const { env: cloudflareEnv } = await getCloudflareContext();
-    const env = cloudflareEnv as CloudflareEnv & {
-      SETUP_SECRET?: string;
+    const env = {
+      SETUP_SECRET: process.env.SETUP_SECRET,
     };
 
     if (!env.SETUP_SECRET) {
@@ -65,7 +63,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const existingUser = await getUserByEmail(env.DB, email);
+    const existingUser = await getUserByEmail(email);
 
     if (existingUser) {
       return NextResponse.json(
@@ -79,7 +77,7 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(password);
 
-    const userId = await createUser(env.DB, {
+    const userId = await createUser({
       nombres,
       apellidos,
       email,
