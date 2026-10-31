@@ -3,9 +3,23 @@
 :root {
 	--background: #F5F5F5;
 	--foreground: #171717;
+	--surface: #ffffff;
+	--muted: #777777;
+	--border: #ECEFEE;
 	--color-primary: #0E3A5E;
 	--color-secondary: #21B583;
 	--color-tertiary: #018091;
+	color-scheme: light;
+}
+
+:root.dark {
+	--background: #111827;
+	--foreground: #e5e7eb;
+	--surface: #1f2937;
+	--muted: #9ca3af;
+	--border: #374151;
+	--color-primary: #93c5fd;
+	color-scheme: dark;
 }
 
 @theme inline {
@@ -26,7 +40,7 @@ p, a {
 }
 
 sub {
-	color: #777;
+	color: var(--muted);
 	font-family: var(--font-inter);
 }
 
@@ -34,7 +48,14 @@ sub {
 body {
 	background: var(--background);
 	color: var(--foreground);
+	transition: background-color 180ms ease, color 180ms ease;
 }
+
+.dark .bg-white { background-color: var(--surface); }
+.dark input { color: var(--foreground); }
+.dark input::placeholder { color: var(--muted); }
+.dark .text-\[\#777\] { color: var(--muted); }
+.dark .border-\[\#ECEFEE\] { border-color: var(--border); }
 
 input:focus{
 	outline: none;

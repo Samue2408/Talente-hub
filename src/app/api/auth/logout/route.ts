@@ -1,20 +1,16 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getCurrentSession, hashToken } from "@/lib/auth/session";
+import { hashToken } from "@/lib/auth/session";
 import { revokeSession } from "@/lib/session/sessions.service";
+import { requireAuth } from "@/lib/auth/auth";
 
 export async function POST() {
-  const session = await getCurrentSession();
+  const auth = await requireAuth();
 
-  if (!session) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Sin sesion activa",
-      },
-      { status: 401 },
-    );
+  if (!auth.authenticated) {
+    return auth.response;
   }
+  
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get("session")?.value;

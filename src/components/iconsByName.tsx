@@ -7,7 +7,7 @@ import {
   Search,
   Link,
   User,
-  Lock, LogOut
+  Lock, LogOut, Moon, Sun
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -18,7 +18,9 @@ const iconMap = {
   'link': Link,
   'user': User,
   'lock': Lock,
-  'log-out': LogOut
+  'log-out': LogOut,
+  'moon': Moon,
+  'sun': Sun
 };
 
 interface IconoDinamicoProps extends Omit<LucideProps, 'ref'> {

@@ -1,10 +1,10 @@
 'use client'
 
-import { useActionState, useState, type SubmitEvent } from 'react'
+import { useActionState } from 'react'
 import Image from 'next/image'
 import InputsHub from '@/components/inputs-hub'
 import ButtonsHub from '@/components/buttons-hub'
-import { validateLoginForm, type LoginFormState } from '@/validation/auth'
+import { type LoginFormState } from '@/validation/auth'
 import { actions } from '@/actions'
 
 const INITIAL_STATE: LoginFormState = {
@@ -15,7 +15,7 @@ const INITIAL_STATE: LoginFormState = {
   errors: null,
   message: undefined,
   success: false
-}  
+}
 
 export default function Login() {
   const [formState, formAction, pending] = useActionState(actions.auth.loginUserAction, INITIAL_STATE)
@@ -23,8 +23,8 @@ export default function Login() {
   
   return (
     <div className="grid grid-cols-2 h-screen w-full items-center">
-      <div className="m-auto bg-white p-20 w-5/6 rounded-2xl max-w-2xl">
-        <h1 className="text-5xl text-(--color-primary) font-bold mb-12">
+      <div className="m-auto bg-white p-16 2xl:p-20 w-5/6 rounded-2xl max-w-2xl">
+        <h1 className="text-4xl 2xl:text-5xl text-(--color-primary) font-bold mb-12">
           INICIO DE <span className="text-(--color-tertiary)">SESION</span>
         </h1>
 
@@ -49,7 +49,6 @@ export default function Login() {
             defaultValue={formState.fields?.password}
           />
 
-
           <ButtonsHub type="submit" disabled={pending} className={pending ? 'opacity-70 cursor-not-allowed' : ''}>
             <span className="m-auto">{pending ? 'Ingresando...' : 'Ingresar'}</span>
           </ButtonsHub>
@@ -61,10 +60,10 @@ export default function Login() {
         </form>
       </div>
 
-      <div className="">
+      <div className="w-2/3 mx-auto">
         <Image
           loading="eager"
-          className="mx-auto mb-6"
+          className=" mb-6"
           width={497}
           height={222}
           src="/logo.png"
