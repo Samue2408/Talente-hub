@@ -8,15 +8,18 @@ import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
 import TextareasHub from "@/components/textareas-hub";
+import type { CandidateDetail } from "@/lib/db/candidates";
 
-type CandidateCreateFormProps = {
+type CandidateFormProps = {
   nivelesAcademicos: SelectHubOption[];
   disponibilidades: SelectHubOption[];
   cargos: SelectHubOption[];
   tags: SelectHubOption[];
   psicologas: SelectHubOption[];
-  canAssignOwner: boolean;
-  onCreated: () => void;
+  canAssignOwner?: boolean;
+  mode?: "create" | "edit";
+  candidate?: CandidateDetail;
+  onSaved?: () => void;
 };
 
 function optionalText(formData: FormData, name: string): string | null {
@@ -24,19 +27,25 @@ function optionalText(formData: FormData, name: string): string | null {
   return value || null;
 }
 
-export default function CandidateCreateForm({
+export default function CandidateForm({
   nivelesAcademicos,
   disponibilidades,
   cargos,
   tags,
   psicologas,
-  canAssignOwner,
-  onCreated,
-}: CandidateCreateFormProps) {
+  canAssignOwner = false,
+  mode = "create",
+  candidate,
+  onSaved,
+}: CandidateFormProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const requiredCatalogsAvailable = nivelesAcademicos.length > 0 && disponibilidades.length > 0;
+  const isEdit = mode === "edit" && candidate !== undefined;
+  const requiredCatalogsAvailable =
+    nivelesAcademicos.length > 0 && disponibilidades.length > 0;
+  const selectedCargos = candidate?.cargos.map((cargo) => String(cargo.id)) ?? [];
+  const selectedTags = candidate?.tags.map((tag) => String(tag.id)) ?? [];
 
   async function submitCandidate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,8 +57,9 @@ export default function CandidateCreateForm({
     const ownerValue = String(formData.get("propietario_psicologa_fk") ?? "");
 
     try {
-      const response = await fetch("/api/candidates", {
-        method: "POST",
+      const endpoint = isEdit ? `/api/candidates/${candidate.id}` : "/api/candidates";
+      const response = await fetch(endpoint, {
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombres: String(formData.get("nombres") ?? ""),
@@ -64,19 +74,28 @@ export default function CandidateCreateForm({
           notas: optionalText(formData, "notas"),
           cargos: formData.getAll("cargos").map(Number),
           tags: formData.getAll("tags").map(Number),
-          ...(canAssignOwner && {
-            propietario_psicologa_fk: ownerValue ? Number(ownerValue) : null,
-          }),
+          ...(!isEdit && canAssignOwner
+            ? {
+                propietario_psicologa_fk: ownerValue ? Number(ownerValue) : null,
+              }
+            : {}),
         }),
       });
 
       const result = (await response.json()) as { error?: string };
       if (!response.ok) {
-        throw new Error(result.error ?? "No se pudo crear el aspirante");
+        throw new Error(
+          result.error ??
+            (isEdit ? "No se pudo actualizar el aspirante" : "No se pudo crear el aspirante"),
+        );
       }
 
-      form.reset();
-      onCreated();
+      if (!isEdit) form.reset();
+      onSaved?.();
+
+      if (isEdit) {
+        router.push(`/candidatos/${candidate.id}`);
+      }
       router.refresh();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Error inesperado");
@@ -90,22 +109,60 @@ export default function CandidateCreateForm({
       {error && <FeedbackBanner tone="error">{error}</FeedbackBanner>}
       {!requiredCatalogsAvailable && (
         <p role="status" className="text-sm text-(--muted)">
-          No se puede registrar un aspirante hasta que haya niveles académicos y disponibilidades en los catálogos.
+          No se puede guardar un aspirante hasta que haya niveles académicos y disponibilidades en los catálogos.
         </p>
       )}
 
       <form onSubmit={submitCandidate} className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
-        <InputsHub id="nombres" label="Nombres" name="nombres" required autoComplete="given-name" />
-        <InputsHub id="apellidos" label="Apellidos" name="apellidos" required autoComplete="family-name" />
-        <InputsHub id="fecha_nacimiento" label="Fecha de nacimiento" name="fecha_nacimiento" type="date" required />
-        <InputsHub id="telefono" label="Teléfono" name="telefono" type="tel" required autoComplete="tel" />
-        <InputsHub id="email" label="Correo electrónico" name="email" type="email" required autoComplete="email" />
+        <InputsHub
+          id="nombres"
+          label="Nombres"
+          name="nombres"
+          required
+          autoComplete="given-name"
+          defaultValue={candidate?.nombres}
+        />
+        <InputsHub
+          id="apellidos"
+          label="Apellidos"
+          name="apellidos"
+          required
+          autoComplete="family-name"
+          defaultValue={candidate?.apellidos}
+        />
+        <InputsHub
+          id="fecha_nacimiento"
+          label="Fecha de nacimiento"
+          name="fecha_nacimiento"
+          type="date"
+          required
+          defaultValue={candidate?.fecha_nacimiento}
+        />
+        <InputsHub
+          id="telefono"
+          label="Teléfono"
+          name="telefono"
+          type="tel"
+          required
+          autoComplete="tel"
+          defaultValue={candidate?.telefono}
+        />
+        <InputsHub
+          id="email"
+          label="Correo electrónico"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          defaultValue={candidate?.email}
+        />
         <SelectsHub
           id="nivel_academico_fk"
           label="Nivel académico"
           name="nivel_academico_fk"
           options={nivelesAcademicos}
           required
+          defaultValue={candidate ? String(candidate.nivel_academico_fk) : undefined}
         />
         <SelectsHub
           id="disponibilidad_fk"
@@ -113,12 +170,14 @@ export default function CandidateCreateForm({
           name="disponibilidad_fk"
           options={disponibilidades}
           required
+          defaultValue={candidate ? String(candidate.disponibilidad_fk) : undefined}
         />
         <CheckboxesHub
           id="cargos"
           label="Cargos"
           name="cargos"
           options={cargos}
+          defaultValues={selectedCargos}
           helpText="Puedes seleccionar varios cargos."
         />
         <CheckboxesHub
@@ -126,9 +185,10 @@ export default function CandidateCreateForm({
           label="Etiquetas"
           name="tags"
           options={tags}
+          defaultValues={selectedTags}
           helpText="Puedes seleccionar varias etiquetas."
         />
-        {canAssignOwner ? (
+        {!isEdit && canAssignOwner && (
           <SelectsHub
             id="propietario_psicologa_fk"
             label="Psicóloga propietaria"
@@ -137,26 +197,55 @@ export default function CandidateCreateForm({
             placeholder="Sin asignar"
             defaultValue=""
           />
-        ) : (
+        )}
+        {!isEdit && !canAssignOwner && (
           <p className="self-end text-sm text-(--muted)">
             El aspirante quedará a tu nombre como propietaria.
           </p>
         )}
-        <InputsHub id="referido_por" label="Referido por" name="referido_por" />
+        <InputsHub
+          id="referido_por"
+          label="Referido por"
+          name="referido_por"
+          defaultValue={candidate?.referido_por ?? undefined}
+        />
         <div className="md:col-span-2">
           <TextareasHub
             id="observacion_cand"
             label="Observaciones"
             name="observacion_cand"
+            defaultValue={candidate?.observacion_cand ?? undefined}
           />
         </div>
         <div className="md:col-span-2">
-          <TextareasHub id="notas" label="Notas" name="notas" />
+          <TextareasHub
+            id="notas"
+            label="Notas"
+            name="notas"
+            defaultValue={candidate?.notas ?? undefined}
+          />
         </div>
-        <div className="sticky bottom-0 -mx-4 mt-1 border-t border-(--border) bg-(--surface) px-4 py-3 sm:-mx-6 sm:px-6 md:col-span-2">
-          <ButtonsHub type="submit" variant="primary" disabled={submitting || !requiredCatalogsAvailable}>
-            {submitting ? "Guardando…" : "Crear aspirante"}
+        <div
+          className={`mt-1 flex flex-wrap items-center gap-3 border-t border-(--border) pt-4 md:col-span-2 ${
+            isEdit ? "" : "sticky bottom-0 -mx-4 bg-(--surface) px-4 py-3 sm:-mx-6 sm:px-6"
+          }`}
+        >
+          <ButtonsHub
+            type="submit"
+            variant="primary"
+            disabled={submitting || !requiredCatalogsAvailable}
+          >
+            {submitting
+              ? "Guardando…"
+              : isEdit
+                ? "Guardar cambios"
+                : "Crear aspirante"}
           </ButtonsHub>
+          {isEdit && candidate && (
+            <ButtonsHub href={`/candidatos/${candidate.id}`} variant="ghost">
+              Cancelar
+            </ButtonsHub>
+          )}
         </div>
       </form>
     </div>

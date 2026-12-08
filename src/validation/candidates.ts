@@ -10,12 +10,18 @@ const uniqueIds = z
   .default([])
   .refine((ids) => new Set(ids).size === ids.length);
 
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email();
+
 export const createCandidateSchema = z.object({
   nombres: z.string().trim().min(1),
   apellidos: z.string().trim().min(1),
   fecha_nacimiento: z.iso.date(),
   telefono: z.string().trim().min(1),
-  email: z.string().trim().email(),
+  email: emailSchema,
   nivel_academico_fk: z.number().int().positive(),
   disponibilidad_fk: z.number().int().positive(),
   referido_por: optionalText,
@@ -26,4 +32,9 @@ export const createCandidateSchema = z.object({
   propietario_psicologa_fk: z.number().int().positive().nullable().optional(),
 });
 
+export const updateCandidateSchema = createCandidateSchema.omit({
+  propietario_psicologa_fk: true,
+});
+
 export type CreateCandidateRequest = z.infer<typeof createCandidateSchema>;
+export type UpdateCandidateRequest = z.infer<typeof updateCandidateSchema>;

@@ -47,10 +47,44 @@ export type CreateCandidateInput = {
   propietario_psicologa_fk?: number | null;
 };
 
+export type UpdateCandidateInput = Omit<CreateCandidateInput, "propietario_psicologa_fk">;
+
+export type CandidateDetail = {
+  id: number;
+  nombres: string;
+  apellidos: string;
+  fecha_nacimiento: string;
+  telefono: string;
+  email: string;
+  nivel_academico_fk: number;
+  nivel_academico: string;
+  disponibilidad_fk: number;
+  disponibilidad: string;
+  referido_por: string | null;
+  observacion_cand: string | null;
+  notas: string | null;
+  cv_object_key: string | null;
+  created_at: string;
+  updated_at: string;
+  creado_por_usuario_fk: number | null;
+  creado_por_nombre: string | null;
+  propietario_psicologa_fk: number | null;
+  propietario_nombre: string | null;
+  cargos: CandidateCatalogItem[];
+  tags: CandidateCatalogItem[];
+};
+
 export class CandidateReferenceError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "CandidateReferenceError";
+  }
+}
+
+export class CandidateConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CandidateConflictError";
   }
 }
 
@@ -110,11 +144,43 @@ async function catalogIdsExist(
   return result.results.length === ids.length;
 }
 
-export async function createCandidate(
-  auth: AuthContext,
-  input: CreateCandidateInput,
-): Promise<number> {
-  const db = await getDatabase();
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+async function candidateEmailTaken(
+  db: D1Database,
+  email: string,
+  ownerId: number | null,
+  excludeId?: number,
+): Promise<boolean> {
+  const conditions = ["lower(email) = ?"];
+  const params: (string | number)[] = [normalizeEmail(email)];
+
+  if (ownerId === null) {
+    conditions.push("propietario_psicologa_fk IS NULL");
+  } else {
+    conditions.push("propietario_psicologa_fk = ?");
+    params.push(ownerId);
+  }
+
+  if (excludeId !== undefined) {
+    conditions.push("id != ?");
+    params.push(excludeId);
+  }
+
+  const result = await db
+    .prepare(`SELECT id FROM candidatos WHERE ${conditions.join(" AND ")} LIMIT 1`)
+    .bind(...params)
+    .first<{ id: number }>();
+
+  return Boolean(result);
+}
+
+async function assertCatalogSelections(
+  db: D1Database,
+  input: UpdateCandidateInput,
+): Promise<{ cargoIds: number[]; tagIds: number[] }> {
   const cargoIds = [...new Set(input.cargos)];
   const tagIds = [...new Set(input.tags)];
   const [validLevel, validAvailability, validJobs, validTags] = await Promise.all([
@@ -127,6 +193,16 @@ export async function createCandidate(
   if (!validLevel || !validAvailability || !validJobs || !validTags) {
     throw new CandidateReferenceError("Uno o más valores de catálogo ya no son válidos");
   }
+
+  return { cargoIds, tagIds };
+}
+
+export async function createCandidate(
+  auth: AuthContext,
+  input: CreateCandidateInput,
+): Promise<number> {
+  const db = await getDatabase();
+  const { cargoIds, tagIds } = await assertCatalogSelections(db, input);
 
   let ownerId: number | null;
   if (auth.user.role === "PSICOLOGA") {
@@ -151,6 +227,12 @@ export async function createCandidate(
     }
   }
 
+  if (await candidateEmailTaken(db, input.email, ownerId)) {
+    throw new CandidateConflictError(
+      "Ya existe un aspirante con ese correo para esta psicóloga",
+    );
+  }
+
   const statements = [
     db.prepare(`
       INSERT INTO candidatos (
@@ -172,7 +254,7 @@ export async function createCandidate(
       input.apellidos,
       input.fecha_nacimiento,
       input.telefono,
-      input.email,
+      normalizeEmail(input.email),
       input.nivel_academico_fk,
       input.disponibilidad_fk,
       input.referido_por,
@@ -207,6 +289,159 @@ export async function createCandidate(
   return candidateId;
 }
 
+export async function updateCandidate(
+  auth: AuthContext,
+  candidateId: number,
+  input: UpdateCandidateInput,
+): Promise<boolean> {
+  const db = await getDatabase();
+  const scope = candidateListScope(auth);
+  const existing = await db
+    .prepare(`
+      SELECT c.id, c.propietario_psicologa_fk
+      FROM candidatos c
+      WHERE c.id = ? AND ${scope.whereSql}
+      LIMIT 1
+    `)
+    .bind(candidateId, ...scope.params)
+    .first<{ id: number; propietario_psicologa_fk: number | null }>();
+
+  if (!existing) return false;
+
+  if (await candidateEmailTaken(db, input.email, existing.propietario_psicologa_fk, candidateId)) {
+    throw new CandidateConflictError(
+      "Ya existe un aspirante con ese correo para esta psicóloga",
+    );
+  }
+
+  const { cargoIds, tagIds } = await assertCatalogSelections(db, input);
+
+  const statements = [
+    db.prepare(`
+      UPDATE candidatos SET
+        nombres = ?,
+        apellidos = ?,
+        fecha_nacimiento = ?,
+        telefono = ?,
+        email = ?,
+        nivel_academico_fk = ?,
+        disponibilidad_fk = ?,
+        referido_por = ?,
+        observacion_cand = ?,
+        notas = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(
+      input.nombres,
+      input.apellidos,
+      input.fecha_nacimiento,
+      input.telefono,
+      normalizeEmail(input.email),
+      input.nivel_academico_fk,
+      input.disponibilidad_fk,
+      input.referido_por,
+      input.observacion_cand,
+      input.notas,
+      candidateId,
+    ),
+    db.prepare("DELETE FROM candidatos_cargo WHERE candidato_fk = ?").bind(candidateId),
+    ...cargoIds.map((cargoId) =>
+      db
+        .prepare("INSERT INTO candidatos_cargo (candidato_fk, cargo_fk) VALUES (?, ?)")
+        .bind(candidateId, cargoId),
+    ),
+    db.prepare("DELETE FROM candidatos_tag WHERE candidato_fk = ?").bind(candidateId),
+    ...tagIds.map((tagId) =>
+      db
+        .prepare("INSERT INTO candidatos_tag (candidato_fk, tag_fk) VALUES (?, ?)")
+        .bind(candidateId, tagId),
+    ),
+  ];
+
+  await db.batch(statements);
+  return true;
+}
+
+type CandidateDetailRow = Omit<CandidateDetail, "cargos" | "tags">;
+
+export async function getCandidateDetail(
+  auth: AuthContext,
+  candidateId: number,
+): Promise<CandidateDetail | null> {
+  const db = await getDatabase();
+  const scope = candidateListScope(auth);
+  const candidate = await db
+    .prepare(`
+      SELECT
+        c.id,
+        c.nombres,
+        c.apellidos,
+        c.fecha_nacimiento,
+        c.telefono,
+        c.email,
+        c.nivel_academico_fk,
+        COALESCE(na.nombre, '') AS nivel_academico,
+        c.disponibilidad_fk,
+        COALESCE(d.nombre, '') AS disponibilidad,
+        c.referido_por,
+        c.observacion_cand,
+        c.notas,
+        c.cv_object_key,
+        c.created_at,
+        c.updated_at,
+        c.creado_por_usuario_fk,
+        NULLIF(
+          TRIM(COALESCE(creador.nombres, '') || ' ' || COALESCE(creador.apellidos, '')),
+          ''
+        ) AS creado_por_nombre,
+        c.propietario_psicologa_fk,
+        NULLIF(
+          TRIM(COALESCE(propietaria.nombres, '') || ' ' || COALESCE(propietaria.apellidos, '')),
+          ''
+        ) AS propietario_nombre
+      FROM candidatos c
+      LEFT JOIN nivel_academico na ON na.id = c.nivel_academico_fk
+      LEFT JOIN disponibilidades d ON d.id = c.disponibilidad_fk
+      LEFT JOIN usuarios creador ON creador.id = c.creado_por_usuario_fk
+      LEFT JOIN usuarios propietaria ON propietaria.id = c.propietario_psicologa_fk
+      WHERE c.id = ? AND ${scope.whereSql}
+      LIMIT 1
+    `)
+    .bind(candidateId, ...scope.params)
+    .first<CandidateDetailRow>();
+
+  if (!candidate) return null;
+
+  const [cargos, tags] = await Promise.all([
+    db
+      .prepare(`
+        SELECT ca.id, ca.nombre
+        FROM candidatos_cargo cc
+        INNER JOIN cargos ca ON ca.id = cc.cargo_fk
+        WHERE cc.candidato_fk = ?
+        ORDER BY ca.nombre COLLATE NOCASE
+      `)
+      .bind(candidateId)
+      .all<CandidateCatalogItem>(),
+    db
+      .prepare(`
+        SELECT t.id, t.nombre
+        FROM candidatos_tag ct
+        INNER JOIN tags t ON t.id = ct.tag_fk
+        WHERE ct.candidato_fk = ?
+        ORDER BY t.nombre COLLATE NOCASE
+      `)
+      .bind(candidateId)
+      .all<CandidateCatalogItem>(),
+  ]);
+
+  return {
+    ...candidate,
+    cargos: cargos.results,
+    tags: tags.results,
+  };
+}
+
 export async function countCandidates(auth: AuthContext): Promise<number> {
   const db = await getDatabase();
   const scope = candidateListScope(auth);
@@ -236,17 +471,23 @@ export async function listCandidates(
           c.email,
           d.nombre AS disponibilidad,
           c.referido_por,
-          COALESCE(GROUP_CONCAT(DISTINCT ca.nombre), '') AS cargos,
+          COALESCE((
+            SELECT GROUP_CONCAT(nombre, ', ')
+            FROM (
+              SELECT DISTINCT ca.nombre
+              FROM candidatos_cargo cc
+              INNER JOIN cargos ca ON ca.id = cc.cargo_fk
+              WHERE cc.candidato_fk = c.id
+              ORDER BY ca.nombre COLLATE NOCASE
+            )
+          ), '') AS cargos,
           CASE
             WHEN c.cv_object_key IS NOT NULL AND c.cv_object_key != '' THEN 1
             ELSE 0
           END AS has_cv
         FROM candidatos c
         LEFT JOIN disponibilidades d ON d.id = c.disponibilidad_fk
-        LEFT JOIN candidatos_cargo cc ON cc.candidato_fk = c.id
-        LEFT JOIN cargos ca ON ca.id = cc.cargo_fk
         WHERE ${scope.whereSql}
-        GROUP BY c.id
         ORDER BY c.created_at DESC, c.id DESC
         ${limitSql}
       `,

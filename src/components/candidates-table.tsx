@@ -1,6 +1,8 @@
 "use client";
 
 import DataTable, { type DataTableColumn } from "@/components/data-table";
+import AvailabilityPill, { Pill } from "@/components/availability-pill";
+import ButtonsHub from "@/components/buttons-hub";
 import type { CandidateListItem } from "@/lib/db/candidates";
 import type { ReactNode } from "react";
 
@@ -26,28 +28,6 @@ type CandidatesTableProps = {
   searchable?: boolean;
 };
 
-function pill(label: string, tone: "success" | "warning" | "muted") {
-  const toneClass = {
-    success:
-      "bg-(--color-success-soft) text-(--color-success) ring-(--color-success-border)",
-    warning:
-      "bg-(--color-warning-soft) text-(--color-warning) ring-(--color-warning-border)",
-    muted: "bg-(--surface-muted) text-(--muted) ring-(--border)",
-  }[tone];
-
-  return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${toneClass}`}>
-      {label}
-    </span>
-  );
-}
-
-function availabilityPill(value: string) {
-  if (value === "Disponible inmediatamente") return pill(value, "success");
-  if (value === "Disponible próximamente") return pill(value, "warning");
-  return pill(value, "muted");
-}
-
 function getValue(candidate: CandidateListItem, key: CandidateColumnKey): ReactNode {
   switch (key) {
     case "name":
@@ -61,14 +41,12 @@ function getValue(candidate: CandidateListItem, key: CandidateColumnKey): ReactN
     case "cargos":
       return candidate.cargos || <span className="text-(--muted)">—</span>;
     case "disponibilidad":
-      return candidate.disponibilidad
-        ? availabilityPill(candidate.disponibilidad)
-        : <span className="text-(--muted)">—</span>;
+      return <AvailabilityPill value={candidate.disponibilidad} />;
     case "referido_por":
       return candidate.referido_por || <span className="text-(--muted)">—</span>;
     case "hoja_de_vida":
       return candidate.has_cv === 1
-        ? pill("Adjunta", "success")
+        ? <Pill tone="success">Adjunta</Pill>
         : <span className="text-(--muted)">Sin adjuntar</span>;
   }
 }
@@ -106,6 +84,16 @@ export default function CandidatesTable({
       emptyDescription={emptyDescription}
       emptyIcon="book-user"
       noResultsTitle="No se encontraron aspirantes con esa búsqueda."
+      actionsHeader="Ficha"
+      renderActions={(candidate) => (
+        <ButtonsHub
+          href={`/candidatos/${candidate.id}`}
+          variant="ghost"
+          icon="eye"
+          ariaLabel={`Ver ficha de ${candidate.nombres} ${candidate.apellidos}`}
+          title="Ver ficha"
+        />
+      )}
     />
   );
 }

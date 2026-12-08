@@ -4,7 +4,7 @@ import { useState } from "react";
 import ButtonsHub from "@/components/buttons-hub";
 import FeedbackBanner from "@/components/feedback-banner";
 import ModalHub from "@/components/modal-hub";
-import CandidateCreateForm from "./candidate-create-form";
+import CandidateForm from "./candidate-form";
 import type { SelectHubOption } from "@/components/selects-hub";
 
 type CandidateCreateDialogProps = {
@@ -42,7 +42,7 @@ export default function CandidateCreateDialog(props: CandidateCreateDialogProps)
         description="Completa la información básica del perfil."
         size="lg"
       >
-        <CandidateCreateForm {...props} onCreated={handleCreated} />
+        <CandidateForm {...props} onSaved={handleCreated} />
       </ModalHub>
     </div>
   );

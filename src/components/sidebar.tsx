@@ -69,7 +69,7 @@ export default function Sidebar({ isSuperAdmin = false, user }: SidebarProps) {
         } absolute left-0 right-0 top-full flex-col gap-1 border-b border-white/15 bg-(--brand) px-3 pb-4 pt-1 shadow-2xl lg:static lg:flex lg:flex-1 lg:border-0 lg:px-4 lg:pb-5 lg:pt-0 lg:shadow-none`}
       >
         {navItems.map((item) => {
-          const isActive = pathname === item.link;
+          const isActive = pathname === item.link || pathname.startsWith(`${item.link}/`);
           return (
             <Link
               key={item.name}

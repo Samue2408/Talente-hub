@@ -17,6 +17,18 @@ import {
   FileClock,
   Menu,
   X,
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  Eye,
+  FileText,
+  GraduationCap,
+  Mail,
+  Pencil,
+  Phone,
+  StickyNote,
+  Tag,
+  UserRound,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -36,6 +48,18 @@ const iconMap = {
   'file-clock': FileClock,
   'menu': Menu,
   'close': X,
+  'arrow-left': ArrowLeft,
+  'calendar-days': CalendarDays,
+  'clock': Clock,
+  'eye': Eye,
+  'file-text': FileText,
+  'graduation-cap': GraduationCap,
+  'mail': Mail,
+  'pencil': Pencil,
+  'phone': Phone,
+  'sticky-note': StickyNote,
+  'tag': Tag,
+  'user-round': UserRound,
 };
 
 interface IconoDinamicoProps extends Omit<LucideProps, 'ref'> {
