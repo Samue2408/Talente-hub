@@ -1,690 +1,196 @@
-# Talente Hub - Plataforma de Gestión de Candidatos Referidos
+# Talent(e) Hub — Contexto del proyecto
 
-## 1. Descripción
+## 1. ¿Qué es Talent(e) Hub?
 
-Aplicación web privada para una psicóloga que trabaja en procesos de selección y desea administrar una base organizada de candidatos recomendados.
+Talent(e) Hub es una aplicación web para gestionar y organizar candidatos recomendados por una profesional de psicología que trabaja en procesos de selección de personal y bolsa de empleo.
 
-La plataforma permitirá almacenar información de candidatos, hojas de vida, etiquetas, observaciones e historial básico para facilitar la búsqueda de candidatos cuando surjan procesos de selección.
+El objetivo es construir una base de talento humano que permita registrar, consultar, organizar y mantener candidatos para futuras oportunidades laborales.
 
-El producto NO es inicialmente una bolsa de empleo ni un ATS completo.
+No busca ser un ATS completo ni reemplazar un sistema integral de selección. Su enfoque es facilitar la administración de candidatos y sus perfiles.
 
-El concepto principal es un Banco de Talento Privado.
+## 2. Objetivos principales
 
----
+- Centralizar la información de los candidatos.
+- Organizar perfiles para futuras oportunidades laborales.
+- Permitir que cada psicóloga gestione sus propios candidatos.
+- Facilitar la administración general de la base de talento.
+- Permitir asignar y transferir candidatos entre psicólogas.
+- Facilitar el registro y actualización de información mediante invitaciones.
+- Almacenar hojas de vida de forma privada.
+- Proteger la información personal y gestionar el consentimiento.
 
-# 2. Objetivo
+## 3. Roles y permisos
 
-Permitir que la psicóloga pueda:
+### PSICOLOGA
 
-- Registrar candidatos referidos.
-- Recibir hojas de vida mediante enlaces únicos.
-- Organizar candidatos.
-- Buscar candidatos rápidamente.
-- Consultar sus hojas de vida.
-- Registrar observaciones.
-- Hacer seguimiento básico.
-- Mantener información actualizada.
-- Evitar duplicados.
+- Consultar sus propios candidatos.
+- Registrar candidatos.
+- Actualizar y gestionar sus candidatos.
+- Organizar los perfiles según la información disponible.
 
----
+Una psicóloga no puede consultar ni gestionar candidatos de otras psicólogas o candidatos sin asignar.
 
-# 3. Usuario principal
+### SUPERADMIN
 
-Durante el MVP existe un único usuario administrador:
+- Consultar todos los candidatos, incluidos los no asignados.
+- Crear candidatos para cualquier psicóloga.
+- Crear candidatos sin asignar.
+- Asignar y transferir candidatos entre psicólogas.
+- Administrar las cuentas de las psicólogas.
 
-La psicóloga.
+SUPERADMIN es un rol administrativo, no una propietaria de candidatos.
 
-No se implementarán inicialmente:
+## 4. Reglas de propiedad
 
-- Múltiples usuarios.
-- Roles.
-- Permisos avanzados.
-- Multiempresa.
+El sistema debe diferenciar:
 
----
+- `creado_por_usuario_fk`: usuario que creó el registro.
+- `propietario_psicologa_fk`: psicóloga responsable del candidato.
 
-# 4. Plataforma
+Son conceptos independientes.
 
-La aplicación será web.
+Los candidatos sin propietaria deben permanecer sin asignar. No deben asignarse automáticamente a SUPERADMIN ni a otra persona.
 
-Debe ser responsive y funcionar correctamente en:
+Cada psicóloga solo puede consultar y gestionar candidatos cuya propietaria sea ella misma. SUPERADMIN puede consultar todos.
 
-- Desktop.
-- Tablet.
-- Mobile.
+El correo electrónico puede repetirse entre psicólogas diferentes, pero debe ser único dentro de los candidatos de una misma psicóloga.
 
----
+## 5. Funcionalidades previstas
 
-# 5. Concepto principal
+### Gestión de candidatos
+- Listado y consulta.
+- Creación.
+- Visualización del perfil.
+- Edición.
+- Archivo de candidatos.
+- Asociación con cargos y etiquetas.
+- Consulta de información académica y disponibilidad.
 
-El centro del sistema es el candidato.
+Se debe conservar la estructura de información que ya existe en el proyecto y en las migraciones. No inventar campos ni modificar el modelo sin justificarlo y solicitar autorización.
 
-NO se construirá inicialmente alrededor de vacantes.
+### Administración de psicólogas
+- Crear usuarios con rol PSICOLOGA.
+- Consultar usuarios.
+- Activar y desactivar cuentas.
 
-Flujo conceptual:
+### Asignaciones y transferencias
+SUPERADMIN podrá asignar candidatos sin propietaria y transferir candidatos entre psicólogas, conservando la información, el creador y los documentos asociados.
 
-Base de candidatos
-→ llega una necesidad de selección
-→ búsqueda dentro de la base
-→ identificación de candidatos
-→ contacto.
-
----
-
-# 6. Registro de candidatos
-
-Los candidatos no tendrán registro público permanente.
-
-La psicóloga genera un enlace único de registro.
-
-El enlace:
-
-- Tiene un token seguro.
-- Tiene fecha de expiración.
-- Puede utilizarse una sola vez.
-- Se invalida cuando el registro se completa.
-- Se invalida cuando expira.
-- Puede ser revocado manualmente por la psicóloga.
-
-Flujo:
-
-Psicóloga
-→ genera enlace
-→ comparte enlace
-→ candidato abre enlace
-→ sistema valida token
-→ candidato completa formulario
-→ candidato carga hoja de vida
-→ acepta tratamiento de datos
-→ envía formulario
-→ sistema crea candidato
-→ sistema invalida enlace.
-
----
-
-# 7. Información del candidato
-
-Información personal:
-
-- Nombre completo.
-- Tipo de documento.
-- Número de documento.
-- Fecha de nacimiento.
-- Teléfono.
-- Correo electrónico.
-- Ciudad de residencia.
-
-Información profesional:
-
-- Profesión.
-- Cargo principal.
-- Área/categoría.
-- Nivel académico.
-- Años de experiencia.
-
-Disponibilidad:
-
-- Disponible inmediatamente.
-- Disponible próximamente.
-- No disponible.
-
-Información adicional:
-
-- Persona que recomendó al candidato.
-- Etiquetas.
-- Observaciones.
-- Estado.
-
----
-
-# 8. Hojas de vida
-
-Las hojas de vida NO se almacenarán directamente en D1.
-
-D1 almacenará únicamente los metadatos/referencia necesarios para identificar el archivo.
-
-Los archivos se almacenarán en Cloudflare R2.
-
-Formatos iniciales:
-
-- PDF.
-- DOC.
-- DOCX.
-
-Tamaño máximo recomendado:
-
-5 MB por archivo.
-
-Preferir PDF.
-
-Los archivos deben mantenerse privados.
-
-No crear copias innecesarias del archivo.
-
-No generar thumbnails ni previews en el MVP.
-
----
-
-# 9. Clasificación de cargos
-
-Los cargos no serán exclusivamente texto libre ni exclusivamente una lista cerrada.
-
-Se utilizará un sistema híbrido:
-
-- Autocompletado.
-- Cargos existentes como sugerencias.
-- Posibilidad de registrar un nuevo cargo.
-
-El sistema debe permitir normalizar cargos similares para facilitar búsquedas futuras.
-
-Ejemplos:
-
-"AUXILIAR ADMINISTRATIVO"
-"Aux. Administrativo"
-"auxiliar administrativo"
-
-deben poder relacionarse con un cargo estándar.
-
----
-
-# 10. Categorías
-
-Existirán categorías generales.
-
-Ejemplos:
-
-- Administrativo.
-- Comercial.
-- Tecnología.
-- Salud.
-- Logística.
-- Operativo.
-- Financiero.
-- Recursos Humanos.
-
-La clasificación debe ser ampliable.
-
----
-
-# 11. Etiquetas
-
-Los candidatos pueden tener múltiples etiquetas.
-
-Ejemplos:
-
-- Bilingüe.
-- Excelente actitud.
-- Disponibilidad inmediata.
-- Con vehículo.
-- Muy recomendado.
-- Referido de confianza.
-
-La psicóloga podrá crear etiquetas personalizadas.
-
----
-
-# 12. Estados
-
-Estados iniciales:
-
-- Activo.
-- Contactado.
-- En proceso.
-- Contratado.
-- Inactivo.
-- Archivado.
-
-Los estados podrán modificarse manualmente.
-
----
-
-# 13. Archivado
-
-Preferir archivar antes que eliminar.
-
-La eliminación física de candidatos será excepcional.
-
-El sistema debe conservar la posibilidad de recuperar candidatos archivados.
-
----
-
-# 14. Observaciones
-
-La psicóloga podrá agregar observaciones internas.
-
-Cada observación debe conservar:
-
-- Fecha.
-- Autor.
-- Contenido.
-
-Las observaciones son información interna y no deben ser visibles para el candidato mediante enlaces de actualización.
-
----
-
-# 15. Historial
-
-Debe existir un historial básico del candidato.
-
-Eventos posibles:
-
-- Registro.
-- Actualización.
-- Contacto.
-- Cambio de estado.
-- Nueva observación.
-- Actualización de hoja de vida.
-
-El historial debe conservar fecha y tipo de evento.
-
----
-
-# 16. Actualización de candidatos
-
-La psicóloga podrá generar un enlace de actualización para un candidato existente.
-
-Características:
-
-- Token seguro.
+### Invitaciones
+- Enlaces para registrar o actualizar información.
 - Uso único.
-- Fecha de expiración.
-- Asociado a un candidato existente.
+- Fecha de vencimiento.
+- Posibilidad de revocación.
+- Asociación con el candidato y el proceso correspondiente.
 
-El candidato podrá:
+### Hojas de vida
+- Carga opcional de documentos.
+- Almacenamiento privado en Cloudflare R2.
+- Acceso mediante validación de permisos en el servidor.
 
-- Actualizar datos personales permitidos.
-- Actualizar información profesional.
-- Actualizar disponibilidad.
-- Cargar una nueva hoja de vida.
-
-La actualización NO debe crear un candidato nuevo.
-
----
-
-# 17. Detección de duplicados
-
-El sistema debe detectar posibles duplicados utilizando:
-
-- Documento.
-- Correo electrónico.
-- Teléfono.
-
-Ante una posible coincidencia:
-
-- Mostrar advertencia.
-- Evitar creación accidental.
-- Permitir resolver el caso.
-
----
-
-# 18. Búsqueda
-
-La búsqueda es una funcionalidad central.
-
-Debe permitir buscar por:
-
-- Nombre.
-- Documento.
-- Correo.
-- Teléfono.
-- Ciudad.
-- Cargo.
-- Categoría.
-- Experiencia.
-- Estado.
-- Disponibilidad.
-- Etiquetas.
-
-La interfaz debe permitir combinar filtros.
-
----
-
-# 19. Perfil del candidato
-
-El perfil debe mostrar:
-
-- Información personal.
-- Información profesional.
-- Disponibilidad.
-- Cargo.
-- Categoría.
-- Etiquetas.
-- Estado.
-- Referido por.
-- Hoja de vida.
-- Observaciones.
-- Historial.
-
-Acciones principales:
-
-- Editar.
-- Generar enlace de actualización.
-- Agregar observación.
-- Cambiar estado.
-- Archivar.
-- Ver/descargar hoja de vida.
-
----
-
-# 20. Dashboard
-
-Indicadores principales:
-
-- Candidatos disponibles.
-- Candidatos contratados.
-- Pendientes de actualización.
-
-También puede mostrar:
+### Dashboard
+Se desarrollará posteriormente, cuando existan los campos y reglas necesarios para calcular correctamente estos indicadores:
 
 - Total de candidatos.
-- Nuevos candidatos.
-- Candidatos archivados.
+- Candidatos disponibles.
+- Candidatos contratados.
+- Candidatos con hojas de vida pendientes de actualización.
 
-El dashboard debe priorizar utilidad sobre gráficos innecesarios.
+No inventar estados ni reglas para estos indicadores.
 
----
+## 6. Información de candidatos
 
-# 21. Actualización de información
+Se debe respetar la estructura actual de la base de datos y sus relaciones.
 
-Cada candidato tendrá:
+No agregar, eliminar ni renombrar campos por iniciativa propia.
 
-- Fecha de creación.
-- Fecha de última actualización.
+Antes de implementar funcionalidades nuevas, revisar las migraciones y los tipos existentes para identificar qué información está disponible.
 
-El sistema debe identificar candidatos desactualizados.
+## 7. Privacidad y seguridad
 
-Indicadores iniciales:
+- Validar permisos en el servidor en todas las operaciones.
+- No confiar únicamente en la protección visual de las páginas.
+- Aplicar filtros de propiedad en las consultas a la base de datos.
+- Proteger los documentos almacenados en R2.
+- Usar invitaciones de un solo uso y con vencimiento.
+- Registrar el consentimiento para el tratamiento de datos personales.
+- No exponer información de candidatos entre psicólogas.
 
-- Más de 6 meses.
-- Más de 12 meses.
-- Más de 24 meses.
+## 8. Tecnologías
 
----
-
-# 22. Consentimiento
-
-Antes de enviar el formulario, el candidato debe aceptar el tratamiento de datos personales.
-
-Se debe conservar:
-
-- Fecha de aceptación.
-- Versión del consentimiento.
-
-La implementación debe considerar la normativa aplicable de protección de datos personales.
-
----
-
-# 23. Seguridad
-
-Requisitos:
-
-- Autenticación del administrador.
-- Protección de rutas privadas.
-- Tokens criptográficamente seguros.
-- Expiración de enlaces.
-- Uso único de enlaces.
-- Protección de archivos.
-- CV privados.
-- No exponer directamente información sensible.
-- Validación de archivos.
-- Restricción de tamaño de archivos.
-
----
-
-# 24. MVP - Fuera de alcance
-
-No implementar inicialmente:
-
-- Portal de empleo público.
-- Gestión de vacantes.
-- Postulación a vacantes.
-- Pruebas psicotécnicas.
-- Integración WhatsApp.
-- Integración de correo.
-- LinkedIn.
-- Computrabajo.
-- IA.
-- Matching automático.
-- Multiempresa.
-- Facturación.
-- Roles avanzados.
-
----
-
-# 25. Futuro
-
-Posibles funcionalidades futuras:
-
-- Extracción automática de CV.
-- Búsqueda semántica.
-- Matching candidato-vacante.
-- Ranking automático.
-- Gestión de vacantes.
-- Recordatorios.
-- WhatsApp.
-- Correo.
-- Métricas de referidos.
-- Portal de actualización.
-
-La arquitectura debe permitir evolucionar hacia estas funciones sin sobrecomplicar el MVP.
-
----
-
-# 26. Arquitectura técnica
-
-Tecnologías principales:
+La arquitectura del proyecto utiliza:
 
 - Next.js.
 - TypeScript.
 - Cloudflare Workers.
-- Cloudflare D1.
-- Cloudflare R2.
-- GitHub.
-- Wrangler.
+- OpenNext.
+- Cloudflare D1 como base de datos.
+- Cloudflare R2 para documentos privados.
 
-Next.js será la aplicación web.
+## 9. Estado conocido del proyecto
 
-Cloudflare Workers será el runtime/backend.
+Este apartado es una referencia histórica y debe contrastarse con el repositorio actual antes de continuar.
 
-D1 será la base de datos relacional.
+### Funcionalidades implementadas y probadas por el usuario
+- Inicio de sesión.
+- Autenticación y sesiones.
+- Protección de rutas privadas.
+- Administración de usuarios PSICOLOGA desde SUPERADMIN.
+- Creación, listado, activación y desactivación de usuarios.
 
-R2 será el almacenamiento de hojas de vida.
+### Cambios técnicos realizados
+- Migración `0001_initial.sql`: estructura inicial de la aplicación.
+- Migración `0002_auth_and_ownership.sql`: autenticación y campo de creador.
+- Migración `0003_login_rate_limits.sql`: limitación de intentos de inicio de sesión. Aplicada localmente por el usuario.
+- Migración `0004_candidate_ownership.sql`: agrega `propietario_psicologa_fk`, nullable, con FK e índice. En el último estado reportado estaba creada, pero pendiente de aplicación local.
 
----
+La migración 0004 no debe aplicarse automáticamente. Primero verificar su estado.
 
-# 27. Regla de arquitectura
+### Módulos pendientes o por verificar
+- Listado funcional de candidatos con datos reales.
+- Creación y edición de candidatos.
+- Visualización del perfil.
+- Archivo de candidatos.
+- Asignación y transferencia.
+- Invitaciones.
+- Gestión de hojas de vida en R2.
+- Dashboard con indicadores reales.
 
-NO crear un backend Node/Express separado.
+El último trabajo solicitado a otro agente fue implementar el listado y la creación de candidatos respetando el modelo actual. No se dispone todavía de un resultado confirmado de esa tarea. Verificar el código antes de asumir su estado.
 
-NO crear un servidor independiente.
+## 10. Criterios de diseño
 
-La lógica backend debe ejecutarse dentro del entorno de Cloudflare Workers compatible con Next.js.
+La interfaz debe ser:
 
----
+- Minimalista.
+- Limpia y profesional.
+- Espaciosa y fácil de entender.
+- Responsive.
+- Consistente entre módulos.
 
-# 28. D1
+Reutilizar los componentes existentes en `src/components` y los colores y tokens definidos en `global.css`.
 
-D1 será utilizado exclusivamente para datos estructurados.
+Evitar duplicar componentes cuando ya exista uno que cumpla la función.
 
-Nunca almacenar archivos binarios de CV dentro de D1.
+Verificar siempre el comportamiento del sidebar, la navegación y el desplazamiento de las páginas.
 
-Los cambios de esquema deben manejarse exclusivamente mediante migrations.
+Los diseños de referencia pueden orientar el estilo visual, pero sus textos, cantidades y datos de ejemplo no representan requisitos funcionales.
 
-Nunca modificar manualmente la estructura de D1 desde el dashboard como mecanismo normal de desarrollo.
+## 11. Reglas para trabajar en el repositorio
 
----
+- Antes de modificar código, inspeccionar el estado actual del repositorio.
+- No reconstruir funcionalidades que ya existen.
+- No eliminar ni reemplazar implementaciones funcionales sin justificación.
+- No modificar migraciones que ya hayan sido aplicadas.
+- Crear nuevas migraciones numeradas cuando sean necesarias y dejarlas pendientes de autorización.
+- No ejecutar migraciones remotas ni desplegar a producción sin autorización.
+- No debilitar controles de seguridad para hacer funcionar una funcionalidad.
+- Mantener separadas las responsabilidades de interfaz, servicios y acceso a datos.
+- Verificar TypeScript y build después de cambios relevantes.
+- Realizar cambios pequeños, enfocados y fáciles de revisar.
 
-# 29. Migrations
+## 12. Alcance del producto
 
-Todas las modificaciones del esquema de D1 deben crear una nueva migration.
+Talent(e) Hub busca convertirse en una herramienta de gestión de talento humano centrada en la organización y conservación de candidatos recomendados, con control de propiedad, colaboración administrativa y protección de información personal.
 
-Ejemplo:
-
-migrations/
-0001_initial.sql
-0002_add_tags.sql
-0003_add_candidate_status.sql
-
-Nunca modificar una migration que ya haya sido aplicada a un entorno compartido.
-
-Crear una nueva migration para cada cambio posterior.
-
-Las migrations deben poder ejecutarse en:
-
-- Desarrollo/local.
-- Producción.
-
-El proyecto debe incluir comandos npm claros para ambas operaciones.
-
-No ejecutar migrations de producción automáticamente durante el desarrollo.
-
-La aplicación debe mantener sincronizado el código de migrations con Git.
-
----
-
-# 30. Entornos
-
-Debe existir separación estricta entre:
-
-DESARROLLO
-
-- D1 local.
-- R2 de desarrollo/local.
-
-PRODUCCIÓN
-
-- D1 producción.
-- R2 producción.
-
-Nunca utilizar datos reales de producción durante el desarrollo.
-
-Nunca permitir que una prueba local pueda modificar o eliminar archivos de producción.
-
----
-
-# 31. R2
-
-Crear buckets separados para desarrollo y producción.
-
-Ejemplo conceptual:
-
-talento-cv-dev
-talento-cv-prod
-
-Los CV de producción deben permanecer privados.
-
-No habilitar acceso público general al bucket.
-
-El acceso debe realizarse mediante el backend y/o URLs temporales seguras.
-
----
-
-# 32. Configuración
-
-La configuración de infraestructura debe mantenerse en el repositorio mediante Wrangler.
-
-Los nombres/IDs de recursos necesarios deben configurarse correctamente.
-
-Los secretos NO deben almacenarse en Git.
-
-Utilizar variables de entorno y secrets de Cloudflare cuando corresponda.
-
----
-
-# 33. Git
-
-GitHub será el repositorio principal.
-
-Todo cambio importante debe realizarse mediante commits.
-
-No trabajar durante largos períodos sin commits.
-
-Las migrations forman parte del código y deben estar versionadas.
-
-No subir:
-
-- .env.
-- secrets.
-- tokens.
-- contraseñas.
-- credenciales.
-- datos reales de candidatos.
-- CV reales.
-
----
-
-# 34. Reglas para Cursor
-
-Cursor debe leer este archivo antes de implementar funcionalidades.
-
-Cursor NO debe:
-
-- Inventar funcionalidades fuera del alcance.
-- Modificar decisiones de producto sin solicitar aprobación.
-- Crear tablas sin revisar primero las entidades.
-- Modificar D1 manualmente.
-- Crear migrations destructivas sin advertirlo.
-- Ejecutar cambios de producción automáticamente.
-- Utilizar datos reales en desarrollo.
-- Guardar CV dentro de D1.
-- Exponer públicamente los CV.
-
-Antes de implementar una funcionalidad que afecte arquitectura o base de datos:
-
-1. Explicar el cambio.
-2. Indicar archivos afectados.
-3. Indicar impacto sobre D1/R2.
-4. Esperar aprobación cuando el cambio sea estructural.
-
----
-
-# 35. Filosofía de desarrollo
-
-Priorizar:
-
-- Simplicidad.
-- Seguridad.
-- Mantenibilidad.
-- Buen UX.
-- Bajo costo.
-- Separación de responsabilidades.
-- Código fácil de entender.
-
-Evitar sobreingeniería.
-
-No agregar dependencias innecesarias.
-
-No implementar funcionalidades futuras antes de necesitarlas.
-
----
-
-# 36. Orden recomendado de desarrollo
-
-1. Configuración inicial.
-2. Autenticación.
-3. Infraestructura D1/R2.
-4. Sistema de migrations.
-5. Generación de enlaces.
-6. Registro de candidatos.
-7. Upload de CV.
-8. Lista de candidatos.
-9. Búsqueda y filtros.
-10. Perfil de candidato.
-11. Observaciones.
-12. Estados.
-13. Historial.
-14. Actualización mediante enlace.
-15. Dashboard.
-16. Seguridad y validaciones.
-17. Pruebas.
-18. Deploy de producción.
-
----
-
-# 37. Principio principal
-
-La aplicación debe permitir que la psicóloga encuentre rápidamente candidatos adecuados dentro de su base privada de talento.
-
-La métrica principal del producto es:
-
-"Reducir el tiempo necesario para encontrar candidatos adecuados."
+La prioridad de desarrollo es terminar primero el flujo principal de gestión de candidatos. Las funcionalidades de asignación, invitaciones y documentos se desarrollarán sobre esa base. El dashboard se dejará para una etapa posterior.
