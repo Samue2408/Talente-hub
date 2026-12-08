@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { hashPassword } from "@/lib/auth/password";
 import {
   createUser,
@@ -38,7 +39,9 @@ function secretsMatch(provided: string | undefined, expected: string): boolean {
 
 export async function POST(request: Request) {
   try {
-    const setupSecret = process.env.SETUP_SECRET;
+    const { env } = await getCloudflareContext();
+    const setupSecret = (env as CloudflareEnv & { SETUP_SECRET?: string })
+      .SETUP_SECRET;
 
     if (!setupSecret) {
       return NextResponse.json(
