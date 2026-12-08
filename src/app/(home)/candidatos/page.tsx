@@ -1,7 +1,68 @@
-export default function Home() {
-    return (
-        <div>
-            <h1 className="font-title"></h1>
-        </div>
-    )
+import CandidatesTable, { type CandidateColumn } from "@/components/candidates-table";
+import PageContainer from "@/components/page-container";
+import PageHeader from "@/components/page-header";
+import SurfaceCard from "@/components/surface-card";
+import { requirePageAuth } from "@/lib/auth/auth";
+import { getCandidateCatalogs, listCandidates } from "@/lib/db/candidates";
+import CandidateCreateDialog from "./candidate-create-dialog";
+
+const candidateColumns: CandidateColumn[] = [
+  { key: "name", label: "Aspirante" },
+  { key: "email", label: "Correo" },
+  { key: "cargos", label: "Cargos" },
+  { key: "disponibilidad", label: "Disponibilidad" },
+  { key: "referido_por", label: "Referido por" },
+  { key: "hoja_de_vida", label: "Hoja de vida" },
+];
+
+export default async function CandidatesPage() {
+  const auth = await requirePageAuth();
+  const [candidates, catalogs] = await Promise.all([
+    listCandidates(auth),
+    getCandidateCatalogs(auth),
+  ]);
+  const toOptions = (items: { id: number; nombre: string }[]) =>
+    items.map(({ id, nombre }) => ({ value: String(id), label: nombre }));
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Aspirantes"
+        description={auth.user.role === "SUPERADMIN"
+          ? "Consulta los perfiles registrados en el equipo."
+          : "Consulta los perfiles asignados a tu cuenta."}
+        actions={
+          <CandidateCreateDialog
+            nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
+            disponibilidades={toOptions(catalogs.disponibilidades)}
+            cargos={toOptions(catalogs.cargos)}
+            tags={toOptions(catalogs.tags)}
+            psicologas={catalogs.psicologas.map((psychologist) => ({
+              value: String(psychologist.id),
+              label: `${psychologist.nombres} ${psychologist.apellidos}`,
+            }))}
+            canAssignOwner={auth.user.role === "SUPERADMIN"}
+          />
+        }
+      />
+
+      <SurfaceCard
+        title="Listado de aspirantes"
+        description={
+          candidates.length === 1
+            ? "1 perfil visible para tu cuenta."
+            : `${candidates.length} perfiles visibles para tu cuenta.`
+        }
+        padded={false}
+      >
+        <CandidatesTable
+          searchId="candidate-list-search"
+          columns={candidateColumns}
+          candidates={candidates}
+          emptyMessage="Todavía no hay aspirantes."
+          emptyDescription="Usa «Nuevo aspirante» para registrar el primero; aparecerá en este listado."
+        />
+      </SurfaceCard>
+    </PageContainer>
+  );
 }
