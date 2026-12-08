@@ -6,13 +6,15 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 ## Estado actual (verificado 2026-12-08)
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
-- Implementados y probados: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
-- Listado y alta de candidatos: implementados; el alta aún no se prueba con credenciales reales.
-- Pendientes de código: perfil, edición, archivo, asignación/transferencia, invitaciones, CV en R2, dashboard avanzado.
-- **Catálogos sembrados** (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
+- Implementados y probados manualmente: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
+- Flujo principal de aspirantes: listado, alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
+- Verificación automática del flujo: 17/17 comprobaciones (permisos, 404 entre psicólogas, altas, duplicados y edición) con sesiones temporales en D1 local.
+- Pendientes de código: asignación/transferencia, archivo, invitaciones, CV en R2, dashboard avanzado.
+- Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Sin CRUD de catálogos: hoy solo se cambian por SQL.
-- **Pasada de diseño completada**: nuevo sistema de tokens, login partido (marca + formulario), shell con sidebar de marca constante, tablas sin caja anidada, formularios con foco/errores correctos y modo oscuro coherente.
-- D1 local: 3 usuarios, 0 candidatos, 0 invitaciones, sesiones sin limpiar.
+- Pasada de diseño completada (tokens, login partido, shell de marca, tablas, formularios y modo oscuro).
+- D1 local: 3 usuarios, 1 candidato (Jefferson Montero, propietaria Angelys), 0 invitaciones.
 
 ## Decisiones vigentes
 
@@ -24,7 +26,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Seed con `INSERT OR IGNORE`: idempotente y respeta el `UNIQUE(nombre)`.
 - **UI:** tokens y reglas en `AGENTS.md` §Arquitectura. `--brand` es fijo en ambos temas; los estados usan `-success` / `-warning` / `-danger` con fondos `-soft`.
 - Errores siempre en rojo (`--color-danger`); el verde nunca lleva texto blanco.
-- Pendientes: email único por propietaria y unificar "candidato" (BD/rutas) vs "aspirante" (UI).
+- Pendientes: unificar "candidato" (BD/rutas) vs "aspirante" (UI).
 
 ## Migraciones y D1
 
@@ -34,26 +36,24 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --local   # solo con auto
 cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin autorización
 ```
 
-- Aplicadas en local: 0001, 0002, 0003, 0004, **0005_catalog_seed**; la remota sigue pendiente.
-- `migrations/0003*`, `0004*` y `0005*` **sin commitear**, igual que casi toda la UI nueva.
+- Aplicadas en local: 0001, 0002, 0003, 0004, 0005 y **0006_candidate_email_unique**; remote sigue pendiente.
+- `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
 
 ## Errores a evitar
 
 - `npm`/`npx` en PowerShell fallan (shims `.ps1`): usar `cmd /c npm ...`; `npm run lint` está roto (fix en `AGENTS.md`).
 - El puerto 3000 puede tener otro dev server → `next dev` arranca en 3001. No mates el 3000.
-- **`POST /api/setup/admin` siempre responde 401**: lee `process.env.SETUP_SECRET` en vez del binding; debería usar `getCloudflareContext().env.SETUP_SECRET`.
 - `next build` y `next dev` comparten `.next`: el build puede interrumpir el dev server unos segundos.
 - `src/app/page.tsx` es código muerto (`/` redirige a `/dashboard`).
-- `assertCandidateAccess` y amigos siguen sin usarse: gancho para perfil/edición.
+- `assertCandidateAccess` ya se usa en ficha y edición (el filtro real sigue en el SQL).
+- `POST /api/setup/admin` ya lee `SETUP_SECRET` desde `getCloudflareContext().env` (corregido).
 - Para revisar pantallas autenticadas: Chrome headless + CDP y una sesión temporal en la D1 **local** (borrarla después). Nunca en remoto.
 
 ## Próximos pasos
 
-1. Prueba e2e del alta con credenciales reales (PSICOLOGA y SUPERADMIN; una psicóloga no debe ver ajenos).
-2. Pantalla de administración de catálogos (SUPERADMIN).
-3. Corregir `SETUP_SECRET` en `/api/setup/admin`.
-4. Perfil `/candidatos/[id]` con `assertCandidateAccess`; edición reutilizando el formulario.
-5. Asignación y transferencia conservando creador y `cv_object_key`.
-6. Email único por propietaria → migración nueva, requiere autorización.
-7. Invitaciones; hojas de vida en R2 (descarga validando permisos).
-8. Archivo/estados → pedir autorización; luego dashboard avanzado.
+1. Validación manual de aislamiento con credenciales reales (el usuario la hará).
+2. Asignación y transferencia para SUPERADMIN conservando creador y `cv_object_key`.
+3. Pantalla de administración de catálogos (SUPERADMIN).
+4. Invitaciones; hojas de vida en R2 (descarga validando permisos).
+5. Archivo/estados → pedir autorización; luego dashboard avanzado.
+6. Aplicar `0005` y `0006` en remoto y desplegar → requieren autorización explícita.
