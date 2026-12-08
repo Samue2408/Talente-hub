@@ -1,67 +1,191 @@
 @import "tailwindcss";
 
+/* El tema se controla con la clase `.dark` en <html>, no con prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-	--background: #F5F5F5;
-	--foreground: #171717;
+	/* Superficies */
+	--background: #f4f6f8;
 	--surface: #ffffff;
-	--muted: #777777;
-	--border: #ECEFEE;
-	--color-primary: #0E3A5E;
-	--color-secondary: #21B583;
+	--surface-muted: #f8fafb;
+	--foreground: #12212e;
+	--muted: #5b6e7d;
+	--border: #e1e8ed;
+	--border-strong: #c9d6df;
+
+	/* Marca (constante en ambos temas: es la columna vertebral de la app) */
+	--brand: #0e3a5e;
+	--brand-deep: #0a2c48;
+	--brand-ink: #ffffff;
+	--brand-soft: #eaf1f7;
+	--brand-ink-soft: rgb(255 255 255 / 0.78);
+
+	/* Acentos */
+	--color-primary: #0e3a5e;
+	--color-secondary: #21b583;
 	--color-tertiary: #018091;
+
+	/* Semántica */
+	--color-danger: #b42318;
+	--color-danger-soft: #fef3f2;
+	--color-danger-border: #f4c7c3;
+	--color-success: #0b7a55;
+	--color-success-soft: #e7f7f0;
+	--color-success-border: #bfe8d8;
+	--color-warning: #9a4a06;
+	--color-warning-soft: #fdf1e3;
+	--color-warning-border: #f3cfaa;
+
+	--focus-ring: #018091;
+	--focus-soft: rgb(1 128 145 / 0.16);
+
+	/* Elevación */
+	--radius-panel: 0.875rem;
+	--shadow-panel: 0 1px 2px rgb(16 34 51 / 0.04), 0 18px 40px -32px rgb(16 34 51 / 0.35);
+
 	color-scheme: light;
 }
 
 :root.dark {
-	--background: #111827;
-	--foreground: #e5e7eb;
-	--surface: #1f2937;
-	--muted: #9ca3af;
-	--border: #374151;
-	--color-primary: #93c5fd;
+	--background: #0b1622;
+	--surface: #122230;
+	--surface-muted: #162838;
+	--foreground: #e7eef4;
+	--muted: #9fb2c2;
+	--border: #22394b;
+	--border-strong: #2e4a60;
+
+	--brand: #134b73;
+	--brand-deep: #1a5d8c;
+	--brand-ink: #ffffff;
+	--brand-soft: #16293a;
+	--brand-ink-soft: rgb(255 255 255 / 0.78);
+
+	--color-primary: #dce9f4;
+	--color-secondary: #4ed8ae;
+	--color-tertiary: #5ccfe0;
+
+	--color-danger: #ff9b92;
+	--color-danger-soft: #3a1d1b;
+	--color-danger-border: #5b2a26;
+	--color-success: #7fe3b4;
+	--color-success-soft: #10382a;
+	--color-success-border: #1e5a43;
+	--color-warning: #f5b05c;
+	--color-warning-soft: #3a2a16;
+	--color-warning-border: #6b4a24;
+
+	--focus-ring: #5ccfe0;
+	--focus-soft: rgb(92 207 224 / 0.22);
+
+	--shadow-panel: 0 1px 2px rgb(0 0 0 / 0.35), 0 20px 48px -36px rgb(0 0 0 / 0.9);
+
 	color-scheme: dark;
 }
 
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
-	--font-sans: var(--font-poppinss);
+	--font-sans: var(--font-poppins);
 	--font-mono: var(--font-inter);
 }
-
-
-
-h1, h2, h3 {
-	font-family: var(--font-poppins);
-}
-
-p, a {
-	font-family: var(--font-inter);
-}
-
-sub {
-	color: var(--muted);
-	font-family: var(--font-inter);
-}
-
 
 body {
 	background: var(--background);
 	color: var(--foreground);
+	font-family: var(--font-inter), sans-serif;
 	transition: background-color 180ms ease, color 180ms ease;
 }
 
-.dark .bg-white { background-color: var(--surface); }
-.dark input { color: var(--foreground); }
-.dark input::placeholder { color: var(--muted); }
-.dark .text-\[\#777\] { color: var(--muted); }
-.dark .border-\[\#ECEFEE\] { border-color: var(--border); }
+h1, h2, h3 {
+	font-family: var(--font-poppins);
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
 
-input:focus{
-	outline: none;
-	box-shadow: none;
+p {
+	text-wrap: pretty;
+}
+
+input, select, textarea {
+	font-family: inherit;
 }
 
 button {
 	cursor: pointer;
+}
+
+input::placeholder, textarea::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+
+/* Foco visible y consistente en todos los controles interactivos. */
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+[tabindex]:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+	border-radius: 0.35rem;
+}
+
+::selection {
+	background: color-mix(in srgb, var(--color-tertiary) 24%, transparent);
+}
+
+@layer components {
+	.ui-field-label {
+		display: block;
+		color: var(--foreground);
+		font-family: var(--font-inter), sans-serif;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		letter-spacing: 0.005em;
+	}
+
+	.ui-field-control {
+		margin-top: 0.375rem;
+		width: 100%;
+		min-width: 0;
+		border: 1px solid var(--border);
+		border-radius: 0.625rem;
+		background: var(--surface-muted);
+		padding: 0.6875rem 0.875rem;
+		color: var(--foreground);
+		transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+	}
+
+	.ui-field-control:hover {
+		border-color: var(--border-strong);
+	}
+
+	.ui-field-control:focus-within {
+		border-color: var(--focus-ring);
+		background: var(--surface);
+		box-shadow: 0 0 0 3px var(--focus-soft);
+		outline: none;
+	}
+
+	.ui-panel {
+		min-width: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+		box-shadow: var(--shadow-panel);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.001ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.001ms !important;
+		scroll-behavior: auto !important;
+	}
 }

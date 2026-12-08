@@ -7,7 +7,16 @@ import {
   Search,
   Link,
   User,
-  Lock, LogOut, Moon, Sun
+  Lock,
+  LogOut,
+  Moon,
+  Sun,
+  Users,
+  UserRoundCheck,
+  BriefcaseBusiness,
+  FileClock,
+  Menu,
+  X,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -20,7 +29,13 @@ const iconMap = {
   'lock': Lock,
   'log-out': LogOut,
   'moon': Moon,
-  'sun': Sun
+  'sun': Sun,
+  'users': Users,
+  'user-round-check': UserRoundCheck,
+  'briefcase-business': BriefcaseBusiness,
+  'file-clock': FileClock,
+  'menu': Menu,
+  'close': X,
 };
 
 interface IconoDinamicoProps extends Omit<LucideProps, 'ref'> {

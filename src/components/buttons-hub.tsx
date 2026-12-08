@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import IconsByName from "./iconsByName";
 
 interface ButtonProps {
@@ -7,10 +8,14 @@ interface ButtonProps {
   iconPosition?: "left" | "right";
   children?: React.ReactNode;
   onClick?: () => void;
-  variant?: "primary" | "secondary" | "tertiary" | "ghost" | "danger";
+  href?: string;
+  variant?: "primary" | "secondary" | "tertiary" | "ghost" | "danger" | "success" | "brand";
   className?: string;
   type?: "button" | "submit" | "reset";
   disabled?: boolean;
+  ariaLabel?: string;
+  ariaExpanded?: boolean;
+  title?: string;
 }
 
 export default function ButtonsHub({
@@ -18,42 +23,70 @@ export default function ButtonsHub({
   iconPosition = "left",
   children,
   onClick,
+  href,
   variant = "tertiary",
   className = "",
   type = "button",
   disabled = false,
+  ariaLabel,
+  ariaExpanded,
+  title,
 }: ButtonProps) {
   const variants = {
     primary:
-      "bg-[var(--color-primary)] text-white border border-[var(--color-primary)] hover:bg-[#0b2d4a]",
+      "border border-(--brand) bg-(--brand) text-(--brand-ink) hover:border-(--brand-deep) hover:bg-(--brand-deep)",
     secondary:
-      "bg-[var(--color-secondary)] text-white border border-[var(--color-secondary)] hover:bg-[#1a9d70]",
+      "border border-(--border) bg-(--surface) text-(--color-primary) hover:border-(--border-strong) hover:bg-(--brand-soft)",
     tertiary:
-      "bg-[var(--color-tertiary)] text-white border border-[var(--color-tertiary)] hover:bg-[#016a7a]",
+      "border border-(--color-tertiary) bg-(--color-tertiary) text-white hover:opacity-90",
     ghost:
-      "bg-transparent text-[var(--color-primary)] border border-[#ECEFEE] hover:bg-[#eaf4f8]",
+      "border border-transparent bg-transparent text-(--color-primary) hover:bg-(--brand-soft)",
     danger:
-      "bg-transparent text-[#dc2626] border border-[#ECEFEE] hover:bg-[#fee2e2]",
+      "border border-(--color-danger-border) bg-(--color-danger-soft) text-(--color-danger) hover:border-(--color-danger)",
+    success:
+      "border border-(--color-success-border) bg-(--color-success-soft) text-(--color-success) hover:border-(--color-success)",
+    brand:
+      "border border-white/20 bg-white/10 text-(--brand-ink) hover:bg-white/20",
   };
 
   const renderIcon = icon ? (
-    <IconsByName size={18} strokeWidth={3} name={icon} />
+    <IconsByName size={18} strokeWidth={children ? 2.2 : 2.4} name={icon} aria-hidden="true" />
   ) : null;
+
+  const classes = [
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-[0.625rem] px-3.5 py-2 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55",
+    children ? "" : "aspect-square px-0",
+    variants[variant],
+    className,
+  ].join(" ");
+
+  const content = (
+    <>
+      {iconPosition === "left" && renderIcon}
+      {children}
+      {iconPosition === "right" && renderIcon}
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} aria-label={ariaLabel} title={title} className={classes}>
+        {content}
+      </Link>
+    );
+  }
 
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={[
-        "font-semibold py-2 px-3.5 flex items-center justify-center gap-2.5 rounded-lg transition-colors duration-200",
-        variants[variant],
-        className,
-      ].join(" ")}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
+      title={title}
+      className={classes}
     >
-      {iconPosition === "left" && renderIcon}
-      {children}
-      {iconPosition === "right" && renderIcon}
+      {content}
     </button>
   );
 }

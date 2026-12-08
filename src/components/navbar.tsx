@@ -1,10 +1,7 @@
 "use client";
-import ButtonsHub from "./buttons-hub";
-import InputsHub from "./inputs-hub";
-import IconsByName from "./iconsByName";
-import { redirect } from "next/navigation";
-import { useTheme } from "./theme-provider";
 
+import ButtonsHub from "@/components/buttons-hub";
+import { useTheme } from "@/components/theme-provider";
 
 interface LogoutResponse {
   success: boolean;
@@ -13,54 +10,37 @@ interface LogoutResponse {
 
 export default function Navbar() {
   const { theme, toggleTheme } = useTheme();
-  const handleLogout = async () => {
+
+  async function handleLogout() {
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
+      const response = await fetch("/api/auth/logout", { method: "POST" });
       const data = (await response.json()) as LogoutResponse;
-
-      if (!response.ok) {
-        throw new Error(data.message ?? "No se pudo cerrar sesión");
-      }
-    } catch (error) {
-      console.log("Error cerrando sesión:", error);
+      if (!response.ok) throw new Error(data.message ?? "No se pudo cerrar sesión");
+      window.location.assign("/login");
+    } catch {
+      return;
     }
-
-    redirect("/login");
-  };
+  }
 
   return (
-    <nav className="bg-white py-4 px-9 w-full flex justify-between items-center text-sm border-b border-(--border)">
-      <div className="w-1/2">
-        <InputsHub
-          icon={"search"}
-          placeholder="Buscar candidato"
-          id="search-candidate"
-        />
-      </div>
-      <div className="flex gap-3.5">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
-          title={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
-          className="rounded-lg border border-(--border) p-2.5 text-foreground transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-        >
-          <IconsByName name={theme === "dark" ? "sun" : "moon"} size={18} />
-        </button>
-        <ButtonsHub icon="link">Nuevo Registro</ButtonsHub>
-
-        <ButtonsHub
-          icon="log-out"
-          variant="danger"
-          onClick={handleLogout}
-        ></ButtonsHub>
-      </div>
+    <nav
+      aria-label="Controles de cuenta"
+      className="sticky top-16 z-20 flex h-14 items-center justify-end gap-1.5 border-b border-(--border) bg-(--surface) px-4 sm:px-6 lg:top-0 lg:px-8"
+    >
+      <ButtonsHub
+        variant="secondary"
+        icon={theme === "dark" ? "sun" : "moon"}
+        onClick={toggleTheme}
+        ariaLabel={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
+      />
+      <ButtonsHub
+        variant="ghost"
+        icon="log-out"
+        onClick={handleLogout}
+        ariaLabel="Cerrar sesión"
+      >
+        <span className="hidden sm:inline">Cerrar sesión</span>
+      </ButtonsHub>
     </nav>
   );
 }
