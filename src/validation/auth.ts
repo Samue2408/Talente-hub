@@ -34,5 +34,4 @@ export type LoginFormState = {
   } | null
   message?: string
   success?: boolean
-  systemError?: unknown
 }

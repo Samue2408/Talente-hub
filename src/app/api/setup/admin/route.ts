@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth/password";
-import { createUser, getUserByEmail } from "@/lib/users/users.service";
+import {
+  createUser,
+  getUserByEmail,
+  hasSuperAdmin,
+} from "@/lib/users/users.service";
 
 interface CreateAdminBody {
   nombres?: string;
@@ -10,31 +14,61 @@ interface CreateAdminBody {
   setupSecret?: string;
 }
 
+function secretsMatch(provided: string | undefined, expected: string): boolean {
+  if (!provided) {
+    return false;
+  }
+
+  const encoder = new TextEncoder();
+  const a = encoder.encode(provided);
+  const b = encoder.encode(expected);
+
+  if (a.length !== b.length) {
+    return false;
+  }
+
+  let difference = 0;
+
+  for (let i = 0; i < a.length; i++) {
+    difference |= a[i] ^ b[i];
+  }
+
+  return difference === 0;
+}
+
 export async function POST(request: Request) {
   try {
-    const env = {
-      SETUP_SECRET: process.env.SETUP_SECRET,
-    };
+    const setupSecret = process.env.SETUP_SECRET;
 
-    if (!env.SETUP_SECRET) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "SETUP_SECRET no está configurado",
-        },
-        { status: 500 }
-      );
-    }
-
-    const body = (await request.json()) as CreateAdminBody;
-
-    if (body.setupSecret !== env.SETUP_SECRET) {
+    if (!setupSecret) {
       return NextResponse.json(
         {
           success: false,
           error: "No autorizado",
         },
-        { status: 401 }
+        { status: 401 },
+      );
+    }
+
+    if (await hasSuperAdmin()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "La configuración inicial ya se completó",
+        },
+        { status: 403 },
+      );
+    }
+
+    const body = (await request.json()) as CreateAdminBody;
+
+    if (!secretsMatch(body.setupSecret, setupSecret)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "No autorizado",
+        },
+        { status: 401 },
       );
     }
 
@@ -49,7 +83,7 @@ export async function POST(request: Request) {
           success: false,
           error: "Todos los campos son obligatorios",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -59,7 +93,7 @@ export async function POST(request: Request) {
           success: false,
           error: "La contraseña debe tener al menos 8 caracteres",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -71,7 +105,7 @@ export async function POST(request: Request) {
           success: false,
           error: "Ya existe un usuario con ese correo",
         },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
@@ -91,17 +125,15 @@ export async function POST(request: Request) {
         message: "SUPERADMIN creado correctamente",
         userId,
       },
-      { status: 201 }
+      { status: 201 },
     );
-  } catch (error) {
-    console.error("Error creando SUPERADMIN:", error);
-
+  } catch {
     return NextResponse.json(
       {
         success: false,
         error: "Error interno del servidor",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

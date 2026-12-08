@@ -21,6 +21,7 @@ export interface Session {
   email: string;
   activo: number;
   rol_fk: number;
+  rol_nombre: string;
 }
 
 export async function createSession(input: CreateSessionInput): Promise<void> {
@@ -58,12 +59,16 @@ export async function verifySession(token: string): Promise<Session | null> {
         u.apellidos,
         u.email,
         u.activo,
-        u.rol_fk
+        u.rol_fk,
+        r.nombre AS rol_nombre
 
       FROM sesiones s
 
       INNER JOIN usuarios u
         ON u.id = s.usuario_fk
+
+      INNER JOIN roles r
+        ON r.id = u.rol_fk
 
       WHERE s.token_hash = ?
       LIMIT 1
@@ -87,5 +92,21 @@ export async function revokeSession(token: string): Promise<void> {
     `,
   )
     .bind(token)
+    .run();
+}
+
+export async function revokeSessionsForUser(userId: number): Promise<void> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+
+  await env.DB.prepare(
+    `
+      UPDATE sesiones
+      SET revoked_at = CURRENT_TIMESTAMP
+      WHERE usuario_fk = ?
+        AND revoked_at IS NULL
+    `,
+  )
+    .bind(userId)
     .run();
 }

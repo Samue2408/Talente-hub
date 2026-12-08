@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
-import { verifyPassword } from '@/lib/auth/password';
-import { getUserByEmail } from '@/lib/users/users.service';
+import { NextResponse } from "next/server";
+import { getClientIp, loginWithCredentials } from "@/lib/auth/login";
+import { setSessionCookie } from "@/lib/auth/session";
 
 interface LoginBody {
   email?: string;
@@ -9,80 +9,50 @@ interface LoginBody {
 
 export async function POST(request: Request) {
   try {
-
     const body = (await request.json()) as LoginBody;
-    const email = body.email?.trim().toLowerCase();
-    const password = body.password;
+    const email = body.email?.trim() ?? "";
+    const password = body.password ?? "";
 
     if (!email || !password) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Email y contraseña son obligatorios',
+          message: "No se pudo iniciar sesión",
         },
         { status: 400 },
       );
     }
 
-    const user = await getUserByEmail(email);
+    const result = await loginWithCredentials(
+      email,
+      password,
+      getClientIp(request.headers),
+    );
 
-    if (!user) {
+    if (!result.ok) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Credenciales inválidas',
+          message: result.message,
         },
-        { status: 401 },
+        { status: result.status },
       );
     }
 
-    if (user.activo !== 1) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Usuario inactivo',
-        },
-        { status: 403 },
-      );
-    }
-
-    const passwordIsValid = await verifyPassword(password, user.password_hash);
-
-    if (!passwordIsValid) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Credenciales inválidas',
-        },
-        { status: 401 },
-      );
-    }
+    await setSessionCookie(result.token, result.expiresAt);
 
     return NextResponse.json(
       {
         success: true,
-        message: 'Inicio de sesión correcto',
-        user: {
-          id: user.id,
-          nombres: user.nombres,
-          apellidos: user.apellidos,
-          email: user.email,
-          rol_fk: user.rol_fk,
-        },
+        message: "Inicio de sesión correcto",
       },
       { status: 200 },
     );
-  } catch (error) {
-    console.error('Error al iniciar sesión:', error);
-
-    if (error instanceof Error) {
-      console.error('Mensaje:', error.message);
-      console.error('Stack:', error.stack);
-    }
+  } catch {
     return NextResponse.json(
       {
         success: false,
-        error: 'Error interno del servidor',
+        error: "Error interno del servidor",
       },
       { status: 500 },
     );

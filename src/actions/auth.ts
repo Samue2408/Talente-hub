@@ -1,22 +1,12 @@
 "use server";
-import { generateSession } from "@/lib/auth/session";
-import { User } from "@/lib/users/users.service";
-import { LoginFormState } from "@/validation/auth";
-import { validateLoginForm } from "@/validation/auth";
-import { cookies, headers } from "next/headers";
+
+import { loginWithCredentials, getClientIp } from "@/lib/auth/login";
+import { setSessionCookie } from "@/lib/auth/session";
+import { type LoginFormState, validateLoginForm } from "@/validation/auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
-interface LoginResponse {
-  success: boolean;
-  message?: string;
-  user: User;
-}
-
-interface LogoutResponse {
-  success: boolean;
-  message?: string;
-}
+const GENERIC_LOGIN_ERROR = "No se pudo iniciar sesión";
 
 export async function loginUserAction(
   prevState: LoginFormState,
@@ -30,104 +20,52 @@ export async function loginUserAction(
   const validation = validateLoginForm(fields);
 
   if (!validation.success) {
-    const flattenedErrors = z.flattenError(validation.error);
-
     return {
       ...prevState,
-      fields,
+      fields: {
+        email: fields.email,
+        password: "",
+      },
       message: undefined,
       success: false,
-      errors: flattenedErrors.fieldErrors,
+      errors: validation.error.flatten().fieldErrors,
     };
   }
 
   try {
-    const requestHeaders = await headers();
-    const host =
-      requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
-    const protocol = requestHeaders.get("x-forwarded-proto") ?? "http";
+    const headerList = await headers();
+    const result = await loginWithCredentials(
+      validation.data.email,
+      validation.data.password,
+      getClientIp(headerList),
+    );
 
-    if (!host) {
-      throw new Error("No se pudo determinar el origen de la solicitud");
-    }
-
-    const response = await fetch(
-      new URL("/api/auth/login", `${protocol}://${host}`),
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+    if (!result.ok) {
+      return {
+        ...prevState,
+        fields: {
+          email: fields.email,
+          password: "",
         },
-        body: JSON.stringify(fields),
-      },
-    );
-
-    const contentType = response.headers.get("content-type");
-
-    if (!contentType?.includes("application/json")) {
-      throw new Error(`El servidor respondió con ${response.status}`);
+        success: false,
+        message: result.message,
+        errors: {},
+      };
     }
 
-    const data = (await response.json()) as LoginResponse;
-
-    if (!response.ok) {
-      console.log(data);
-      throw new Error(data.message ?? "No se pudo iniciar sesión");
-    }
-    const { token, expiresAt } = await generateSession(data.user.id);
-
-    const cookie = await cookies();
-    const sessionMaxAge = Math.max(
-      0,
-      Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000),
-    );
-
-    cookie.set("session", token, {
-      maxAge: sessionMaxAge,
-      path: "/",
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict" as const,
-    });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Ocurrió un error inesperado";
-
+    await setSessionCookie(result.token, result.expiresAt);
+  } catch {
     return {
       ...prevState,
-      fields,
+      fields: {
+        email: fields.email,
+        password: "",
+      },
       success: false,
-      message,
+      message: GENERIC_LOGIN_ERROR,
       errors: {},
-      systemError: err,
     };
   }
 
   redirect("/dashboard");
 }
-
-// export async function logoutUserAction(): Promise<LogoutResponse>  {
-//   try {
-//     const response = await fetch(
-//       new URL("/api/auth/logout", `${protocol}://${host}`),
-//       {
-//         method: "POST",
-//         headers: {
-//           "Content-Type": "application/json",
-//         },
-//       },
-//     );
-
-//     const data = (await response.json()) as LogoutResponse;
-
-//     if (!response.ok) {
-//       throw new Error( data.message ?? "No se pudo cerrar sesión");
-//     }
-
-//   } catch (error) {
-//     console.log("Error cerrando sesión:", error);
-
-//   }
-
-//   redirect("/(auth)/login");
-// }

@@ -1,49 +1,34 @@
-import { requireAuth } from "@/lib/auth/auth";
-import { redirect } from "next/navigation";
+import { getAuthContext } from "@/lib/auth/auth";
 import { NextRequest, NextResponse } from "next/server";
 
-//REVISAR PORQUE AUN NO FUNCIONA O TERMINAR DE VER EL VIDEO
+const PUBLIC_PATHS = ["/login"];
 
-const protectedRoutes = [
-    "/dashboard"
-]
-
-function checkIsProtectedRoute(path: string): boolean {
-    return protectedRoutes.some((route) => path.startsWith(route));
+function isPublicPath(path: string): boolean {
+  return PUBLIC_PATHS.some(
+    (publicPath) => path === publicPath || path.startsWith(`${publicPath}/`),
+  );
 }
 
-export default async function proxy(request: NextRequest){
-    const currentPath = request.nextUrl.pathname;
+export default async function proxy(request: NextRequest) {
+  const currentPath = request.nextUrl.pathname;
 
-    const isProtectedRoute = checkIsProtectedRoute(currentPath);
+  if (isPublicPath(currentPath)) {
+    return NextResponse.next();
+  }
 
-    if (!isProtectedRoute) return NextResponse.next();
-    
-    // es una ruta protegida
+  try {
+    const auth = await getAuthContext();
 
-    try {
-        // 1. validar si tiene token
-
-        const auth = await requireAuth();
-        
-          if (!auth.authenticated) {
-            return redirect("/login");
-          }
-
-
-
-
-    } catch (error) {
-        console.error("Error en la verificación de autenticación:", error);
-        return NextResponse.redirect(new URL("/login", request.url));
+    if (!auth) {
+      return NextResponse.redirect(new URL("/login", request.url));
     }
 
+    return NextResponse.next();
+  } catch {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
 }
 
 export const config = {
-  matcher: [
-    "/((?!api|_next/static1_next/image|favicon.ico).*)",
-    "/dashboard",
-    "/dashboard/:path*"
-  ]
-} 
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+};
