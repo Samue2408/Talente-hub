@@ -36,5 +36,10 @@ export const updateCandidateSchema = createCandidateSchema.omit({
   propietario_psicologa_fk: true,
 });
 
+export const updateCandidateOwnerSchema = z.object({
+  propietario_psicologa_fk: z.number().int().positive().nullable(),
+});
+
 export type CreateCandidateRequest = z.infer<typeof createCandidateSchema>;
 export type UpdateCandidateRequest = z.infer<typeof updateCandidateSchema>;
+export type UpdateCandidateOwnerRequest = z.infer<typeof updateCandidateOwnerSchema>;

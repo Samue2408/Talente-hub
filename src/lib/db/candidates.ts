@@ -1,5 +1,9 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { candidateListScope, type AuthContext } from "@/lib/auth/auth";
+import {
+  AuthorizationError,
+  candidateListScope,
+  type AuthContext,
+} from "@/lib/auth/auth";
 
 export type CandidateListItem = {
   id: number;
@@ -99,17 +103,12 @@ export async function getCandidateCatalogs(
   auth: AuthContext,
 ): Promise<CandidateCatalogs> {
   const db = await getDatabase();
-  const psychologistsQuery = auth.user.role === "SUPERADMIN"
-    ? db.prepare(`
-        SELECT u.id, u.nombres, u.apellidos
-        FROM usuarios u
-        INNER JOIN roles r ON r.id = u.rol_fk
-        WHERE r.nombre = 'PSICOLOGA'
-        ORDER BY u.nombres COLLATE NOCASE, u.apellidos COLLATE NOCASE
-      `).all<CandidatePsychologistOption>()
-    : null;
+  const psychologists =
+    auth.user.role === "SUPERADMIN"
+      ? listActivePsychologists()
+      : Promise.resolve([]);
 
-  const [levels, availabilities, jobs, tags, psychologists] = await Promise.all([
+  const [levels, availabilities, jobs, tags, activePsychologists] = await Promise.all([
     db.prepare("SELECT id, nombre FROM nivel_academico ORDER BY nombre COLLATE NOCASE")
       .all<CandidateCatalogItem>(),
     db.prepare("SELECT id, nombre FROM disponibilidades ORDER BY nombre COLLATE NOCASE")
@@ -118,7 +117,7 @@ export async function getCandidateCatalogs(
       .all<CandidateCatalogItem>(),
     db.prepare("SELECT id, nombre FROM tags ORDER BY nombre COLLATE NOCASE")
       .all<CandidateCatalogItem>(),
-    psychologistsQuery,
+    psychologists,
   ]);
 
   return {
@@ -126,8 +125,23 @@ export async function getCandidateCatalogs(
     disponibilidades: availabilities.results,
     cargos: jobs.results,
     tags: tags.results,
-    psicologas: psychologists?.results ?? [],
+    psicologas: activePsychologists,
   };
+}
+
+export async function listActivePsychologists(): Promise<CandidatePsychologistOption[]> {
+  const db = await getDatabase();
+  const result = await db
+    .prepare(`
+      SELECT u.id, u.nombres, u.apellidos
+      FROM usuarios u
+      INNER JOIN roles r ON r.id = u.rol_fk
+      WHERE r.nombre = 'PSICOLOGA' AND u.activo = 1
+      ORDER BY u.nombres COLLATE NOCASE, u.apellidos COLLATE NOCASE
+    `)
+    .all<CandidatePsychologistOption>();
+
+  return result.results;
 }
 
 async function catalogIdsExist(
@@ -217,7 +231,7 @@ export async function createCandidate(
           SELECT u.id
           FROM usuarios u
           INNER JOIN roles r ON r.id = u.rol_fk
-          WHERE u.id = ? AND r.nombre = 'PSICOLOGA'
+          WHERE u.id = ? AND u.activo = 1 AND r.nombre = 'PSICOLOGA'
           LIMIT 1
         `)
         .bind(ownerId)
@@ -361,6 +375,62 @@ export async function updateCandidate(
   ];
 
   await db.batch(statements);
+  return true;
+}
+
+export async function updateCandidateOwner(
+  auth: AuthContext,
+  candidateId: number,
+  ownerId: number | null,
+): Promise<boolean> {
+  if (auth.user.role !== "SUPERADMIN") {
+    throw new AuthorizationError(403, "Solo un administrador puede asignar aspirantes");
+  }
+
+  const db = await getDatabase();
+  const candidate = await db
+    .prepare("SELECT id, email FROM candidatos WHERE id = ? LIMIT 1")
+    .bind(candidateId)
+    .first<{ id: number; email: string }>();
+
+  if (!candidate) return false;
+
+  if (ownerId !== null) {
+    const owner = await db
+      .prepare(`
+        SELECT u.id
+        FROM usuarios u
+        INNER JOIN roles r ON r.id = u.rol_fk
+        WHERE u.id = ? AND u.activo = 1 AND r.nombre = 'PSICOLOGA'
+        LIMIT 1
+      `)
+      .bind(ownerId)
+      .first<{ id: number }>();
+
+    if (!owner) {
+      throw new CandidateReferenceError(
+        "La propietaria seleccionada no es una psicóloga activa",
+      );
+    }
+  }
+
+  // Transferir conserva el creador, la hoja de vida y el resto de los datos,
+  // pero el correo sigue siendo único dentro de los aspirantes de la propietaria.
+  if (await candidateEmailTaken(db, candidate.email, ownerId, candidateId)) {
+    throw new CandidateConflictError(
+      "Esa psicóloga ya tiene un aspirante con este correo",
+    );
+  }
+
+  await db
+    .prepare(`
+      UPDATE candidatos
+      SET propietario_psicologa_fk = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .bind(ownerId, candidateId)
+    .run();
+
   return true;
 }
 

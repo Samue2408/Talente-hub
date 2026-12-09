@@ -7,7 +7,8 @@ import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
 import { assertCandidateAccess, requirePageAuth } from "@/lib/auth/auth";
-import { getCandidateDetail } from "@/lib/db/candidates";
+import { getCandidateDetail, listActivePsychologists } from "@/lib/db/candidates";
+import CandidateOwnerForm from "./candidate-owner-form";
 
 function formatDateOnly(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -100,6 +101,27 @@ export default async function CandidateDetailPage({
   assertCandidateAccess(auth, candidate);
 
   const fullName = `${candidate.nombres} ${candidate.apellidos}`;
+  const isSuperAdmin = auth.user.role === "SUPERADMIN";
+  const psychologistOptions = isSuperAdmin
+    ? (await listActivePsychologists()).map((psychologist) => ({
+        value: String(psychologist.id),
+        label: `${psychologist.nombres} ${psychologist.apellidos}`,
+      }))
+    : [];
+
+  // Si la propietaria actual fue desactivada, mantenla visible para no
+  // mostrar el aspirante como "sin asignar" por error.
+  if (
+    candidate.propietario_psicologa_fk !== null &&
+    !psychologistOptions.some(
+      (option) => option.value === String(candidate.propietario_psicologa_fk),
+    )
+  ) {
+    psychologistOptions.unshift({
+      value: String(candidate.propietario_psicologa_fk),
+      label: `${candidate.propietario_nombre ?? "Psicóloga"} (inactiva)`,
+    });
+  }
 
   return (
     <PageContainer>
@@ -205,6 +227,16 @@ export default async function CandidateDetailPage({
         </div>
 
         <div className="space-y-5">
+          {isSuperAdmin && (
+            <SurfaceCard title="Asignación">
+              <CandidateOwnerForm
+                candidateId={candidate.id}
+                currentOwnerId={candidate.propietario_psicologa_fk}
+                psychologists={psychologistOptions}
+              />
+            </SurfaceCard>
+          )}
+
           <SurfaceCard title="Registro">
             <dl className="grid gap-4">
               <Field label="Registrado por">
