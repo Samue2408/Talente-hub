@@ -8,10 +8,11 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Implementados y probados manualmente: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
 - Flujo principal de aspirantes: listado con **búsqueda, filtros y paginación**, alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- **Asignación y transferencia** (solo SUPERADMIN): tarjeta “Asignación” en la ficha, endpoint `PATCH /api/candidates/[id]/owner`. Conserva creador y hoja de vida; bloquea el cambio con 409 si la propietaria destino ya tiene ese correo.
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
 - **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
-- Verificación automática: 17/17 del flujo (permisos, 404, altas, duplicados, edición) y 15/15 de 404, filtros, paginación y tarjetas móviles.
-- Pendientes de código: asignación/transferencia, archivo, invitaciones, CV en R2, dashboard avanzado.
+- Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación y **18/18 de asignación/transferencia** (permisos, conflictos y conservación de datos).
+- Pendientes de código: archivo, invitaciones, CV en R2, dashboard avanzado.
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Sin CRUD de catálogos: hoy solo se cambian por SQL.
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
@@ -23,6 +24,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - El filtro de propiedad va **en el SQL** (`candidateListScope`), nunca en memoria.
 - Sin asignar ≠ SUPERADMIN: los candidatos sin propietaria solo los ve SUPERADMIN y no se reasignan solos.
 - Superadmin crea candidatos con o sin propietaria, pero nunca es propietaria.
+- **Asignación:** solo a psicólogas activas o a “sin asignar”; el correo único por propietaria también se valida al transferir. La propietaria actual se muestra aunque esté inactiva.
 - No se agregan columnas (`archivado`, `contratado`) sin autorización → el dashboard solo muestra total + recientes.
 - Seed con `INSERT OR IGNORE`: idempotente y respeta el `UNIQUE(nombre)`.
 - **UI:** tokens y reglas en `AGENTS.md` §Arquitectura. `--brand` es fijo en ambos temas; los estados usan `-success` / `-warning` / `-danger` con fondos `-soft`.
@@ -55,8 +57,7 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 ## Próximos pasos
 
 1. Validación manual de aislamiento con credenciales reales (el usuario la hará).
-2. Asignación y transferencia para SUPERADMIN conservando creador y `cv_object_key`.
-3. Pantalla de administración de catálogos (SUPERADMIN).
-4. Invitaciones; hojas de vida en R2 (descarga validando permisos).
-5. Archivo/estados → pedir autorización; luego dashboard avanzado.
-6. Aplicar `0005` y `0006` en remoto y desplegar → requieren autorización explícita.
+2. Pantalla de administración de catálogos (SUPERADMIN).
+3. Invitaciones; hojas de vida en R2 (descarga validando permisos).
+4. Archivo/estados → pedir autorización; luego dashboard avanzado.
+5. Aplicar `0005` y `0006` en remoto y desplegar → requieren autorización explícita.
