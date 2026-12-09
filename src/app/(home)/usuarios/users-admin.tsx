@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import ButtonsHub from "@/components/buttons-hub";
 import DataTable, { type DataTableColumn } from "@/components/data-table";
 import FeedbackBanner from "@/components/feedback-banner";
@@ -9,6 +9,7 @@ import ModalHub from "@/components/modal-hub";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
+import TableFilterSelect from "@/components/table-filter-select";
 
 type ManagedUser = {
   id: number;
@@ -31,6 +32,8 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -104,6 +107,23 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
     }
   }
 
+  const filteredUsers = useMemo(
+    () =>
+      users.filter((user) => {
+        if (roleFilter && user.rol_nombre !== roleFilter) return false;
+        if (statusFilter === "active" && user.activo !== 1) return false;
+        if (statusFilter === "inactive" && user.activo === 1) return false;
+        return true;
+      }),
+    [roleFilter, statusFilter, users],
+  );
+
+  const hasActiveFilters = Boolean(roleFilter || statusFilter);
+  const clearFilters = () => {
+    setRoleFilter("");
+    setStatusFilter("");
+  };
+
   const columns: DataTableColumn<ManagedUser>[] = [
     {
       id: "name",
@@ -154,12 +174,49 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
         padded={false}
       >
         <DataTable
-          rows={users}
+          rows={filteredUsers}
           columns={columns}
           getRowId={(user) => user.id}
           getSearchText={(user) => `${user.nombres} ${user.apellidos} ${user.email} ${user.rol_nombre}`}
           searchId="users-table-search"
           searchPlaceholder="Buscar cuenta…"
+          filters={
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+              <TableFilterSelect
+                id="users-filter-role"
+                label="Filtrar por rol"
+                allLabel="Rol: todos"
+                value={roleFilter}
+                options={[
+                  { value: "SUPERADMIN", label: "Superadmin" },
+                  { value: "PSICOLOGA", label: "Psicóloga" },
+                ]}
+                onChange={setRoleFilter}
+              />
+              <TableFilterSelect
+                id="users-filter-status"
+                label="Filtrar por estado"
+                allLabel="Estado: todos"
+                value={statusFilter}
+                options={[
+                  { value: "active", label: "Activas" },
+                  { value: "inactive", label: "Inactivas" },
+                ]}
+                onChange={setStatusFilter}
+              />
+              {hasActiveFilters && (
+                <ButtonsHub
+                  variant="ghost"
+                  onClick={clearFilters}
+                  className="justify-self-start sm:col-span-2 lg:col-span-1"
+                >
+                  Limpiar
+                </ButtonsHub>
+              )}
+            </div>
+          }
+          resetPageKey={`${roleFilter}|${statusFilter}`}
+          pageSize={10}
           loading={loading}
           error={listError || undefined}
           emptyTitle="No hay usuarios para mostrar."

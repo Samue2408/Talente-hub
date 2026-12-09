@@ -23,6 +23,10 @@ export default async function CandidatesPage() {
   ]);
   const toOptions = (items: { id: number; nombre: string }[]) =>
     items.map(({ id, nombre }) => ({ value: String(id), label: nombre }));
+  const columns = [...candidateColumns];
+  if (auth.user.role === "SUPERADMIN") {
+    columns.splice(5, 0, { key: "propietaria", label: "Propietaria" });
+  }
 
   return (
     <PageContainer>
@@ -57,8 +61,9 @@ export default async function CandidatesPage() {
       >
         <CandidatesTable
           searchId="candidate-list-search"
-          columns={candidateColumns}
+          columns={columns}
           candidates={candidates}
+          showOwnerFilter={auth.user.role === "SUPERADMIN"}
           emptyMessage="Todavía no hay aspirantes."
           emptyDescription="Usa «Nuevo aspirante» para registrar el primero; aparecerá en este listado."
         />

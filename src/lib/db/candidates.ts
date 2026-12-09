@@ -10,6 +10,8 @@ export type CandidateListItem = {
   referido_por: string | null;
   cargos: string;
   has_cv: number;
+  propietario_psicologa_fk: number | null;
+  propietario_nombre: string | null;
 };
 
 export type CandidateCatalogItem = {
@@ -484,9 +486,15 @@ export async function listCandidates(
           CASE
             WHEN c.cv_object_key IS NOT NULL AND c.cv_object_key != '' THEN 1
             ELSE 0
-          END AS has_cv
+          END AS has_cv,
+          c.propietario_psicologa_fk,
+          NULLIF(
+            TRIM(COALESCE(propietaria.nombres, '') || ' ' || COALESCE(propietaria.apellidos, '')),
+            ''
+          ) AS propietario_nombre
         FROM candidatos c
         LEFT JOIN disponibilidades d ON d.id = c.disponibilidad_fk
+        LEFT JOIN usuarios propietaria ON propietaria.id = c.propietario_psicologa_fk
         WHERE ${scope.whereSql}
         ORDER BY c.created_at DESC, c.id DESC
         ${limitSql}
