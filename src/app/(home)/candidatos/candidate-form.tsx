@@ -113,7 +113,10 @@ export default function CandidateForm({
         </p>
       )}
 
-      <form onSubmit={submitCandidate} className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
+      <form
+        onSubmit={submitCandidate}
+        className={`grid min-w-0 grid-cols-1 gap-5 ${isEdit ? "md:grid-cols-2" : ""}`}
+      >
         <InputsHub
           id="nombres"
           label="Nombres"
@@ -156,6 +159,12 @@ export default function CandidateForm({
           autoComplete="email"
           defaultValue={candidate?.email}
         />
+        <InputsHub
+          id="referido_por"
+          label="Referido por"
+          name="referido_por"
+          defaultValue={candidate?.referido_por ?? undefined}
+        />
         <SelectsHub
           id="nivel_academico_fk"
           label="Nivel académico"
@@ -172,22 +181,6 @@ export default function CandidateForm({
           required
           defaultValue={candidate ? String(candidate.disponibilidad_fk) : undefined}
         />
-        <CheckboxesHub
-          id="cargos"
-          label="Cargos"
-          name="cargos"
-          options={cargos}
-          defaultValues={selectedCargos}
-          helpText="Puedes seleccionar varios cargos."
-        />
-        <CheckboxesHub
-          id="tags"
-          label="Etiquetas"
-          name="tags"
-          options={tags}
-          defaultValues={selectedTags}
-          helpText="Puedes seleccionar varias etiquetas."
-        />
         {!isEdit && canAssignOwner && (
           <SelectsHub
             id="propietario_psicologa_fk"
@@ -199,17 +192,31 @@ export default function CandidateForm({
           />
         )}
         {!isEdit && !canAssignOwner && (
-          <p className="self-end text-sm text-(--muted)">
+          <p className="self-end pb-2 text-sm text-(--muted)">
             El aspirante quedará a tu nombre como propietaria.
           </p>
         )}
-        <InputsHub
-          id="referido_por"
-          label="Referido por"
-          name="referido_por"
-          defaultValue={candidate?.referido_por ?? undefined}
-        />
-        <div className="md:col-span-2">
+        <div className={isEdit ? "md:col-span-2" : undefined}>
+          <CheckboxesHub
+            id="cargos"
+            label="Cargos"
+            name="cargos"
+            options={cargos}
+            defaultValues={selectedCargos}
+            helpText="Puedes seleccionar varios cargos."
+          />
+        </div>
+        <div className={isEdit ? "md:col-span-2" : undefined}>
+          <CheckboxesHub
+            id="tags"
+            label="Etiquetas"
+            name="tags"
+            options={tags}
+            defaultValues={selectedTags}
+            helpText="Puedes seleccionar varias etiquetas."
+          />
+        </div>
+        <div className={isEdit ? "md:col-span-2" : undefined}>
           <TextareasHub
             id="observacion_cand"
             label="Observaciones"
@@ -217,7 +224,7 @@ export default function CandidateForm({
             defaultValue={candidate?.observacion_cand ?? undefined}
           />
         </div>
-        <div className="md:col-span-2">
+        <div className={isEdit ? "md:col-span-2" : undefined}>
           <TextareasHub
             id="notas"
             label="Notas"
@@ -226,10 +233,17 @@ export default function CandidateForm({
           />
         </div>
         <div
-          className={`mt-1 flex flex-wrap items-center gap-3 border-t border-(--border) pt-4 md:col-span-2 ${
-            isEdit ? "" : "sticky bottom-0 -mx-4 bg-(--surface) px-4 py-3 sm:-mx-6 sm:px-6"
+          className={`mt-1 flex flex-wrap items-center justify-end gap-3 border-t border-(--border) pt-4 ${
+            isEdit
+              ? "md:col-span-2"
+              : "sticky bottom-0 -mx-4 bg-(--surface) px-4 py-3 sm:-mx-6 sm:px-6"
           }`}
         >
+          {isEdit && candidate && (
+            <ButtonsHub href={`/candidatos/${candidate.id}`} variant="ghost">
+              Cancelar
+            </ButtonsHub>
+          )}
           <ButtonsHub
             type="submit"
             variant="primary"
@@ -241,11 +255,6 @@ export default function CandidateForm({
                 ? "Guardar cambios"
                 : "Crear aspirante"}
           </ButtonsHub>
-          {isEdit && candidate && (
-            <ButtonsHub href={`/candidatos/${candidate.id}`} variant="ghost">
-              Cancelar
-            </ButtonsHub>
-          )}
         </div>
       </form>
     </div>

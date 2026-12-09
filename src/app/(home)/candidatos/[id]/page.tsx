@@ -44,7 +44,7 @@ function Field({
 }) {
   return (
     <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-(--muted)">
+      <dt className="text-xs font-semibold text-(--muted)">
         {label}
       </dt>
       <dd className="mt-1 break-words text-sm text-(--foreground)">{children}</dd>

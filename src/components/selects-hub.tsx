@@ -15,7 +15,7 @@ type SelectHubProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> & {
 };
 
 const labelClassName = "ui-field-label";
-const selectClassName = "ui-field-control min-h-12 text-sm";
+const selectClassName = "ui-field-control";
 
 export default function SelectsHub({
   id,

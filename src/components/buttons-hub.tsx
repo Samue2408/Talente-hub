@@ -54,7 +54,7 @@ export default function ButtonsHub({
   ) : null;
 
   const classes = [
-    "inline-flex min-h-10 items-center justify-center gap-2 rounded-[0.625rem] px-3.5 py-2 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--control-radius)] px-3.5 py-2 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55",
     children ? "" : "aspect-square px-0",
     variants[variant],
     className,

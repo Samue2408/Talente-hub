@@ -15,7 +15,7 @@ export default function FeedbackBanner({ tone, children }: FeedbackBannerProps) 
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={`rounded-[0.625rem] border px-3.5 py-2.5 text-sm ${toneClassNames[tone]}`}
+      className={`rounded-[var(--control-radius)] border px-3.5 py-2.5 text-sm ${toneClassNames[tone]}`}
     >
       {children}
     </p>

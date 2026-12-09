@@ -76,7 +76,7 @@ export default function Sidebar({ isSuperAdmin = false, user }: SidebarProps) {
               href={item.link}
               onClick={() => setMobileOpen(false)}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+              className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors ${
                 isActive
                   ? "bg-white font-semibold text-(--brand) shadow-sm"
                   : "text-(--brand-ink-soft) hover:bg-white/10 hover:text-(--brand-ink)"

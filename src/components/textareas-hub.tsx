@@ -7,7 +7,7 @@ type TextareasHubProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id">
 };
 
 const labelClassName = "ui-field-label";
-const textareaClassName = "ui-field-control min-h-28 resize-y text-sm";
+const textareaClassName = "ui-field-control min-h-28 resize-y";
 
 export default function TextareasHub({ id, label, name, error, ...textareaProps }: TextareasHubProps) {
   return (

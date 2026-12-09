@@ -26,9 +26,9 @@ export default function CheckboxesHub({
 
   return (
     <fieldset className="min-w-0" aria-describedby={helpText ? helpId : undefined}>
-      <legend className="ui-field-label mb-1.5">{label}</legend>
+      <legend className="ui-field-label">{label}</legend>
       <div
-        className={`max-h-44 overflow-y-auto rounded-[0.625rem] border bg-(--surface-muted) p-1.5 ${
+        className={`mt-1.5 max-h-44 overflow-y-auto rounded-[var(--control-radius)] border bg-(--surface-muted) p-1.5 ${
           error ? "border-(--color-danger)" : "border-(--border)"
         }`}
       >
@@ -39,7 +39,7 @@ export default function CheckboxesHub({
             {options.map((option) => (
               <label
                 key={option.value}
-                className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-(--surface)"
+                className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-(--surface)"
               >
                 <input
                   type="checkbox"

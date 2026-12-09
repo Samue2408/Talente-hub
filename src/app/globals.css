@@ -39,6 +39,10 @@
 	--focus-ring: #018091;
 	--focus-soft: rgb(1 128 145 / 0.16);
 
+	/* Controles: una sola altura y radio para inputs, selects, textareas y botones */
+	--control-height: 2.75rem;
+	--control-radius: 0.625rem;
+
 	/* Elevación */
 	--radius-panel: 0.875rem;
 	--shadow-panel: 0 1px 2px rgb(16 34 51 / 0.04), 0 18px 40px -32px rgb(16 34 51 / 0.35);
@@ -121,8 +125,6 @@ input::placeholder, textarea::placeholder {
 }
 
 /* Foco visible y consistente en todos los controles interactivos. */
-select:focus-visible,
-textarea:focus-visible,
 button:focus-visible,
 a:focus-visible,
 input[type="checkbox"]:focus-visible,
@@ -148,14 +150,19 @@ input[type="radio"]:focus-visible,
 	}
 
 	.ui-field-control {
+		display: flex;
+		align-items: center;
 		margin-top: 0.375rem;
 		width: 100%;
 		min-width: 0;
+		min-height: var(--control-height);
 		border: 1px solid var(--border);
-		border-radius: 0.625rem;
+		border-radius: var(--control-radius);
 		background: var(--surface-muted);
-		padding: 0.6875rem 0.875rem;
+		padding: 0.5rem 0.875rem;
 		color: var(--foreground);
+		font-size: 0.875rem;
+		line-height: 1.25rem;
 		transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 	}
 
