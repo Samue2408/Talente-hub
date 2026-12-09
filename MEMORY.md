@@ -7,14 +7,15 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Implementados y probados manualmente: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
-- Flujo principal de aspirantes: listado, alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- Flujo principal de aspirantes: listado con **búsqueda, filtros y paginación**, alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
 - **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
-- Verificación automática del flujo: 17/17 comprobaciones (permisos, 404 entre psicólogas, altas, duplicados y edición) con sesiones temporales en D1 local.
+- Verificación automática: 17/17 del flujo (permisos, 404, altas, duplicados, edición) y 15/15 de 404, filtros, paginación y tarjetas móviles.
 - Pendientes de código: asignación/transferencia, archivo, invitaciones, CV en R2, dashboard avanzado.
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Sin CRUD de catálogos: hoy solo se cambian por SQL.
-- Pasada de diseño completada (tokens, login partido, shell de marca, tablas, formularios y modo oscuro).
-- D1 local: 3 usuarios, 1 candidato (Jefferson Montero, propietaria Angelys), 0 invitaciones.
+- Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
+- D1 local: 4 usuarios, 2 candidatos (uno lo creó el usuario durante las pruebas), 0 invitaciones.
 
 ## Decisiones vigentes
 
@@ -25,6 +26,8 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - No se agregan columnas (`archivado`, `contratado`) sin autorización → el dashboard solo muestra total + recientes.
 - Seed con `INSERT OR IGNORE`: idempotente y respeta el `UNIQUE(nombre)`.
 - **UI:** tokens y reglas en `AGENTS.md` §Arquitectura. `--brand` es fijo en ambos temas; los estados usan `-success` / `-warning` / `-danger` con fondos `-soft`.
+- **Controles:** `--control-height` (44px) y `--control-radius` son la única fuente para inputs, selects, textareas, filtros y botones; no introducir alturas ad hoc.
+- **Tablas:** filtros y paginación (10 por página) se resuelven en cliente sobre el listado ya filtrado por SQL; búsqueda y filtros reinician la página. Si el volumen crece, mover a SQL.
 - Errores siempre en rojo (`--color-danger`); el verde nunca lleva texto blanco.
 - Pendientes: unificar "candidato" (BD/rutas) vs "aspirante" (UI).
 
