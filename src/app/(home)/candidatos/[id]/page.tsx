@@ -8,6 +8,7 @@ import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
 import { assertCandidateAccess, requirePageAuth } from "@/lib/auth/auth";
 import { getCandidateDetail, listActivePsychologists } from "@/lib/db/candidates";
+import CandidateCvManager from "./candidate-cv-manager";
 import CandidateOwnerForm from "./candidate-owner-form";
 
 function formatDateOnly(value: string): string {
@@ -261,16 +262,33 @@ export default async function CandidateDetailPage({
 
           <SurfaceCard title="Hoja de vida">
             {candidate.cv_object_key ? (
-              <p className="text-sm text-(--foreground)">
-                La hoja de vida está adjunta. La descarga se habilitará al
-                implementar la gestión de documentos.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 text-sm text-(--foreground)">
+                  Hoja de vida adjunta y protegida.
+                </p>
+                <ButtonsHub
+                  href={`/api/candidates/${candidate.id}/cv`}
+                  download
+                  variant="secondary"
+                  icon="file-text"
+                >
+                  Descargar
+                </ButtonsHub>
+              </div>
             ) : (
               <p className="text-sm text-(--muted)">
                 Este aspirante todavía no tiene una hoja de vida adjunta.
               </p>
             )}
-            <p className="mt-2 text-xs text-(--muted)">
+
+            <div className="mt-4 border-t border-(--border) pt-4">
+              <CandidateCvManager
+                candidateId={candidate.id}
+                hasCv={Boolean(candidate.cv_object_key)}
+              />
+            </div>
+
+            <p className="mt-3 text-xs text-(--muted)">
               Las hojas de vida se almacenan de forma privada en Cloudflare R2.
             </p>
           </SurfaceCard>

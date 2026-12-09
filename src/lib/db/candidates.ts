@@ -434,6 +434,52 @@ export async function updateCandidateOwner(
   return true;
 }
 
+export type CandidateCvRecord = {
+  id: number;
+  cv_object_key: string | null;
+};
+
+export async function getCandidateCvRecord(
+  auth: AuthContext,
+  candidateId: number,
+): Promise<CandidateCvRecord | null> {
+  const db = await getDatabase();
+  const scope = candidateListScope(auth);
+  return db
+    .prepare(`
+      SELECT c.id, c.cv_object_key
+      FROM candidatos c
+      WHERE c.id = ? AND ${scope.whereSql}
+      LIMIT 1
+    `)
+    .bind(candidateId, ...scope.params)
+    .first<CandidateCvRecord>();
+}
+
+export async function setCandidateCvKey(candidateId: number, key: string): Promise<void> {
+  const db = await getDatabase();
+  await db
+    .prepare(`
+      UPDATE candidatos
+      SET cv_object_key = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .bind(key, candidateId)
+    .run();
+}
+
+export async function clearCandidateCvKey(candidateId: number): Promise<void> {
+  const db = await getDatabase();
+  await db
+    .prepare(`
+      UPDATE candidatos
+      SET cv_object_key = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .bind(candidateId)
+    .run();
+}
+
 type CandidateDetailRow = Omit<CandidateDetail, "cargos" | "tags">;
 
 export async function getCandidateDetail(

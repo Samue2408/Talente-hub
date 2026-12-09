@@ -9,6 +9,7 @@ interface ButtonProps {
   children?: React.ReactNode;
   onClick?: () => void;
   href?: string;
+  download?: boolean | string;
   variant?: "primary" | "secondary" | "tertiary" | "ghost" | "danger" | "success" | "brand";
   className?: string;
   type?: "button" | "submit" | "reset";
@@ -24,6 +25,7 @@ export default function ButtonsHub({
   children,
   onClick,
   href,
+  download,
   variant = "tertiary",
   className = "",
   type = "button",
@@ -69,6 +71,20 @@ export default function ButtonsHub({
   );
 
   if (href) {
+    if (download !== undefined) {
+      return (
+        <a
+          href={href}
+          download={download === true ? "" : download}
+          aria-label={ariaLabel}
+          title={title}
+          className={classes}
+        >
+          {content}
+        </a>
+      );
+    }
+
     return (
       <Link href={href} aria-label={ariaLabel} title={title} className={classes}>
         {content}
