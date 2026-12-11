@@ -47,7 +47,7 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 
 - Aplicadas en local: 0001–0006. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
 - `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
-- **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota estaba vacía (0 usuarios, 0 aspirantes, 0 invitaciones) y sigue sin usuarios: falta crear el primer SUPERADMIN.
+- **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota está limpia salvo el SUPERADMIN copiado de local (`ing.maldonadom@outlook.com`, misma contraseña); no hay aspirantes ni invitaciones.
 
 ## Errores a evitar
 
@@ -57,7 +57,7 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 - `src/app/page.tsx` es código muerto (`/` redirige a `/dashboard`).
 - `assertCandidateAccess` ya se usa en ficha y edición (el filtro real sigue en el SQL).
 - `POST /api/setup/admin` ya lee `SETUP_SECRET` desde `getCloudflareContext().env` (corregido).
-- Para revisar pantallas autenticadas: Chrome headless + CDP y una sesión temporal en la D1 **local** (borrarla después). Nunca en remoto.
+- Para revisar pantallas autenticadas: Chrome headless + CDP y una sesión temporal en la D1 local (borrarla después). En remoto, solo con datos temporales y limpieza verificada.
 - En dev local `object.writeHttpMetadata(headers)` de R2 falla (`Cannot stringify arbitrary non-POJOs`): usar la extensión de la clave para el `Content-Type` y `object.arrayBuffer()` para el cuerpo.
 - **OpenNext no soporta `proxy.ts` de Next 16** (lo compila como middleware Node y aborta el build): usar `src/middleware.ts`, que sí genera middleware edge.
 - Si `.open-next` queda bloqueado en Windows (EPERM al desplegar), el dev server suele tener un handle: desplegar desde un worktree con `node_modules` copiado (Turbopack rechaza un junction que sale del proyecto).
@@ -68,11 +68,11 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 - **Antes:** `wrangler login`, backup `d1 export --remote`, revisar `migrations list --remote` y buscar correos duplicados por propietaria antes de aplicar `0006`.
 - **Orden (con autorización):** backup → `migrations apply --remote` → secret `SETUP_SECRET` → `npm run deploy` → smoke tests.
 - **Smoke tests:** login de ambos roles, listado/ficha, edición, asignación, subida y **descarga real de CV en R2**, crear/usar/revocar invitación y aislamiento entre psicólogas. Usar aspirantes de prueba y borrarlos al final.
-- **Hecho en producción:** `/`, `/login`, `/dashboard` protegido, `/invitacion/[token]` público, APIs 401 sin sesión y ficha privada redirigida. Pendiente: crear el SUPERADMIN y repetir los smoke tests con sesión real.
+- **Hecho en producción:** `/`, `/login`, `/dashboard` protegido, `/invitacion/[token]` público, APIs 401 sin sesión y ficha privada redirigida. Además, prueba e2e real **11/11**: listado, alta, ficha, crear/usar invitación, subir/descargar/eliminar CV en R2 y 401 sin sesión; los datos temporales se borraron.
 
 ## Próximos pasos
 
-1. Crear el primer SUPERADMIN en producción y probar login (el usuario).
-2. Prueba manual de invitaciones con un enlace real y aislamiento entre psicólogas.
+1. Entrar a producción con la cuenta copiada y crear las psicólogas reales desde Usuarios.
+2. Probar el aislamiento entre psicólogas y una invitación real con un aspirante.
 3. CRUD de catálogos (SUPERADMIN) y dashboard avanzado; archivo/estados requiere autorización.
-4. Rotar `SETUP_SECRET` si se reutilizó el de desarrollo y revisar R2 remoto con una subida/descarga real.
+4. Rotar `SETUP_SECRET` (se reutilizó el de desarrollo) y definir dominio propio si hace falta.
