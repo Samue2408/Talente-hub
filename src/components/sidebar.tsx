@@ -34,7 +34,15 @@ function initials(nombres = "", apellidos = "") {
 export default function Sidebar({ isSuperAdmin = false, user }: SidebarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const navItems = [...items, ...(isSuperAdmin ? [{ name: "Usuarios", icon: "user", link: "/usuarios" }] : [])];
+  const navItems = [
+    ...items,
+    ...(isSuperAdmin
+      ? [
+          { name: "Catálogos", icon: "tag", link: "/catalogos" },
+          { name: "Usuarios", icon: "user", link: "/usuarios" },
+        ]
+      : []),
+  ];
 
   return (
     <aside className="sticky top-0 z-30 flex w-full min-w-0 shrink-0 flex-col bg-(--brand) text-(--brand-ink) lg:h-dvh lg:w-56 lg:border-r lg:border-white/10 xl:w-60">
