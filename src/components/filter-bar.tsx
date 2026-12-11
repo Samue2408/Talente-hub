@@ -19,10 +19,10 @@ export default function FilterBar({
   actions,
 }: FilterBarProps) {
   return (
-    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         {onSearchChange && (
-          <div className="w-full min-w-0 lg:w-64 lg:shrink-0">
+          <div className="w-full min-w-0 max-w-md">
             <InputsHub
               icon="search"
               id={searchId}
@@ -33,9 +33,9 @@ export default function FilterBar({
             />
           </div>
         )}
-        {filters && <div className="min-w-0">{filters}</div>}
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {filters && <div className="min-w-0">{filters}</div>}
     </div>
   );
 }

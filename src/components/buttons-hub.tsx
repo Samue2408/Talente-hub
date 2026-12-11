@@ -16,6 +16,7 @@ interface ButtonProps {
   disabled?: boolean;
   ariaLabel?: string;
   ariaExpanded?: boolean;
+  ariaControls?: string;
   title?: string;
 }
 
@@ -32,6 +33,7 @@ export default function ButtonsHub({
   disabled = false,
   ariaLabel,
   ariaExpanded,
+  ariaControls,
   title,
 }: ButtonProps) {
   const variants = {
@@ -99,6 +101,7 @@ export default function ButtonsHub({
       disabled={disabled}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
       title={title}
       className={classes}
     >

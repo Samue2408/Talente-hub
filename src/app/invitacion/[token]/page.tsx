@@ -9,7 +9,7 @@ import InvitationForm from "./invitation-form";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Actualiza tus datos | Talent Hub",
+  title: "Formulario de aspirante | Talent Hub",
   robots: { index: false, follow: false },
 };
 
@@ -22,17 +22,17 @@ const unavailableCopy = {
   used: {
     title: "Enlace ya utilizado",
     description:
-      "Este enlace ya se usó para actualizar los datos. Si necesitas otro cambio, solicita un nuevo enlace.",
+      "Este enlace ya se usó. Si necesitas realizar otro cambio o registro, solicita un nuevo enlace.",
   },
   revoked: {
     title: "Enlace revocado",
     description:
-      "La psicóloga revocó este enlace. Solicita uno nuevo si necesitas actualizar tu información.",
+      "La psicóloga revocó este enlace. Solicita uno nuevo si necesitas continuar.",
   },
   expired: {
     title: "Enlace vencido",
     description:
-      "Este enlace superó su fecha de vigencia. Solicita uno nuevo para actualizar tus datos.",
+      "Este enlace superó su fecha de vigencia. Solicita uno nuevo para continuar.",
   },
 } as const;
 
@@ -50,8 +50,11 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
   const toOptions = (items: { id: number; nombre: string }[]) =>
     items.map(({ id, nombre }) => ({ value: String(id), label: nombre }));
 
+  const isUpdate = lookup.status === "ok" && lookup.tipo === "Actualizacion";
+  const isRegister = lookup.status === "ok" && lookup.tipo === "Invitacion";
+
   return (
-    <main className="min-h-dvh bg-(--background) px-5 py-10 sm:px-8">
+    <main className="min-h-dvh bg-(--background) px-4 py-8 sm:px-8 sm:py-10">
       <div className="mx-auto w-full max-w-2xl">
         <div className="mb-8 flex justify-center">
           <Image
@@ -72,22 +75,38 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
           />
         </div>
 
-        {lookup.status === "ok" ? (
+        {isUpdate ? (
           <>
             <header className="mb-5 space-y-2 text-center">
-              <h1 className="text-2xl font-semibold text-(--color-primary)">
-                Actualiza tus datos
-              </h1>
+              <h1 className="text-2xl font-semibold text-(--color-primary)">Actualiza tus datos</h1>
               <p className="text-sm text-(--muted)">
-                Hola, {lookup.candidate.nombres}. Revisa y actualiza tu
-                información de contacto y perfil.
+                Hola, {lookup.candidate.nombres}. Revisa y actualiza tu información de contacto y perfil.
               </p>
             </header>
-
             <SurfaceCard>
               <InvitationForm
                 token={token}
+                mode="update"
                 candidate={lookup.candidate}
+                nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
+                disponibilidades={toOptions(catalogs.disponibilidades)}
+                cargos={toOptions(catalogs.cargos)}
+                tags={toOptions(catalogs.tags)}
+              />
+            </SurfaceCard>
+          </>
+        ) : isRegister ? (
+          <>
+            <header className="mb-5 space-y-2 text-center">
+              <h1 className="text-2xl font-semibold text-(--color-primary)">Completa tu registro</h1>
+              <p className="text-sm text-(--muted)">
+                Ingresa tus datos para registrarte como aspirante en Talent Hub.
+              </p>
+            </header>
+            <SurfaceCard>
+              <InvitationForm
+                token={token}
+                mode="register"
                 nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
                 disponibilidades={toOptions(catalogs.disponibilidades)}
                 cargos={toOptions(catalogs.cargos)}
@@ -102,10 +121,10 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
                 <IconsByName name="file-clock" size={24} aria-hidden="true" />
               </span>
               <h1 className="mt-4 text-xl font-semibold text-(--color-primary)">
-                {unavailableCopy[lookup.status].title}
+                {lookup.status === "ok" ? "Enlace no disponible" : unavailableCopy[lookup.status].title}
               </h1>
               <p className="mt-2 max-w-md text-sm text-(--muted)">
-                {unavailableCopy[lookup.status].description}
+                {lookup.status === "ok" ? "Este enlace no está disponible." : unavailableCopy[lookup.status].description}
               </p>
             </div>
           </SurfaceCard>

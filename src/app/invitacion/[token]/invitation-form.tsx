@@ -1,16 +1,19 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import ButtonsHub from "@/components/buttons-hub";
 import CheckboxesHub from "@/components/checkboxes-hub";
+import CuocMultiSelect from "@/components/cuoc-multi-select";
 import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
+import TextareasHub from "@/components/textareas-hub";
 import type { InvitationFormCandidate } from "@/lib/db/invitations";
 
 type InvitationFormProps = {
   token: string;
-  candidate: InvitationFormCandidate;
+  mode: "update" | "register";
+  candidate?: InvitationFormCandidate;
   nivelesAcademicos: SelectHubOption[];
   disponibilidades: SelectHubOption[];
   cargos: SelectHubOption[];
@@ -19,6 +22,7 @@ type InvitationFormProps = {
 
 export default function InvitationForm({
   token,
+  mode,
   candidate,
   nivelesAcademicos,
   disponibilidades,
@@ -28,27 +32,87 @@ export default function InvitationForm({
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvMessage, setCvMessage] = useState("");
+  const cvInputRef = useRef<HTMLInputElement>(null);
+  const isRegister = mode === "register";
+  const cvHelpText = isRegister
+    ? "Se guardará al enviar el registro."
+    : candidate?.has_cv
+      ? "Si adjuntas otra, reemplazará la actual al guardar tus datos."
+      : "Se guardará al enviar el formulario.";
+
+  function chooseCv(event: ChangeEvent<HTMLInputElement>) {
+    setCvMessage("");
+    setError("");
+    setCvFile(event.target.files?.[0] ?? null);
+  }
 
   async function submitUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
     setError("");
+    setCvMessage("");
 
     const formData = new FormData(event.currentTarget);
 
     try {
-      const response = await fetch(`/api/invitations/${token}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          telefono: String(formData.get("telefono") ?? ""),
-          email: String(formData.get("email") ?? ""),
-          nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
-          disponibilidad_fk: Number(formData.get("disponibilidad_fk")),
-          cargos: formData.getAll("cargos").map(Number),
-          tags: formData.getAll("tags").map(Number),
-        }),
-      });
+      const payload = isRegister
+        ? {
+            nombres: String(formData.get("nombres") ?? ""),
+            apellidos: String(formData.get("apellidos") ?? ""),
+            fecha_nacimiento: String(formData.get("fecha_nacimiento") ?? ""),
+            telefono: String(formData.get("telefono") ?? ""),
+            email: String(formData.get("email") ?? ""),
+            nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
+            disponibilidad_fk: Number(formData.get("disponibilidad_fk")),
+            referido_por: String(formData.get("referido_por") ?? "").trim() || null,
+            observacion_cand: null,
+            notas: null,
+            cargos: formData.getAll("cargos").map(Number),
+            tags: formData.getAll("tags").map(Number),
+            profesiones_cuoc: JSON.parse(String(formData.get("profesiones_cuoc") ?? "[]") || "[]"),
+          }
+        : {
+            telefono: String(formData.get("telefono") ?? ""),
+            email: String(formData.get("email") ?? ""),
+            nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
+            disponibilidad_fk: Number(formData.get("disponibilidad_fk")),
+            cargos: formData.getAll("cargos").map(Number),
+            tags: formData.getAll("tags").map(Number),
+            profesiones_cuoc: JSON.parse(String(formData.get("profesiones_cuoc") ?? "[]") || "[]"),
+          };
+
+      // Para actualización: subir CV primero (el enlace sigue activo) y luego consumir el enlace con PATCH.
+      let response: Response;
+      if (isRegister) {
+        const registrationForm = new FormData();
+        registrationForm.set("payload", JSON.stringify(payload));
+        if (cvFile) registrationForm.set("cv", cvFile);
+        response = await fetch(`/api/invitations/${token}`, {
+          method: "PATCH",
+          body: registrationForm,
+        });
+      } else {
+        if (cvFile) {
+          const cvForm = new FormData();
+          cvForm.set("cv", cvFile);
+          const cvResponse = await fetch(`/api/invitations/${token}/cv`, {
+            method: "POST",
+            body: cvForm,
+          });
+          const cvResult = (await cvResponse.json().catch(() => ({}))) as { error?: string };
+          if (!cvResponse.ok) {
+            throw new Error(cvResult.error ?? "No se pudo cargar la hoja de vida");
+          }
+        }
+
+        response = await fetch(`/api/invitations/${token}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
 
       const result = (await response.json()) as { error?: string };
       if (!response.ok) {
@@ -71,11 +135,11 @@ export default function InvitationForm({
     return (
       <div className="space-y-3">
         <FeedbackBanner tone="success">
-          Tus datos fueron actualizados correctamente.
+          {isRegister ? "Tu registro fue enviado correctamente." : "Tus datos fueron actualizados correctamente."}
         </FeedbackBanner>
+        {cvMessage && <FeedbackBanner tone="error">{cvMessage}</FeedbackBanner>}
         <p className="text-sm text-(--muted)">
-          Ya puedes cerrar esta página. Este enlace quedó utilizado y no volverá
-          a funcionar.
+          Ya puedes cerrar esta página. Este enlace quedó utilizado y no volverá a funcionar.
         </p>
       </div>
     );
@@ -85,14 +149,23 @@ export default function InvitationForm({
     <form onSubmit={submitUpdate} className="space-y-5">
       {error && <FeedbackBanner tone="error">{error}</FeedbackBanner>}
 
-      <div className="rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) px-3.5 py-3">
-        <p className="text-xs font-semibold text-(--muted)">Aspirante</p>
-        <p className="mt-0.5 text-sm font-semibold text-(--foreground)">
-          {candidate.nombres} {candidate.apellidos}
-        </p>
-      </div>
+      {!isRegister && candidate && (
+        <div className="rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) px-3.5 py-3">
+          <p className="text-xs font-semibold text-(--muted)">Aspirante</p>
+          <p className="mt-0.5 text-sm font-semibold text-(--foreground)">
+            {candidate.nombres} {candidate.apellidos}
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {isRegister && (
+          <>
+            <InputsHub id="nombres" label="Nombres" name="nombres" required autoComplete="given-name" />
+            <InputsHub id="apellidos" label="Apellidos" name="apellidos" required autoComplete="family-name" />
+            <InputsHub id="fecha_nacimiento" label="Fecha de nacimiento" name="fecha_nacimiento" type="date" required />
+          </>
+        )}
         <InputsHub
           id="telefono"
           label="Teléfono"
@@ -100,7 +173,7 @@ export default function InvitationForm({
           type="tel"
           required
           autoComplete="tel"
-          defaultValue={candidate.telefono}
+          defaultValue={candidate?.telefono}
         />
         <InputsHub
           id="email"
@@ -109,15 +182,18 @@ export default function InvitationForm({
           type="email"
           required
           autoComplete="email"
-          defaultValue={candidate.email}
+          defaultValue={candidate?.email}
         />
+        {isRegister && (
+          <InputsHub id="referido_por" label="Referido por" name="referido_por" />
+        )}
         <SelectsHub
           id="nivel_academico_fk"
           label="Nivel académico"
           name="nivel_academico_fk"
           options={nivelesAcademicos}
           required
-          defaultValue={String(candidate.nivel_academico_fk)}
+          defaultValue={candidate ? String(candidate.nivel_academico_fk) : undefined}
         />
         <SelectsHub
           id="disponibilidad_fk"
@@ -125,15 +201,24 @@ export default function InvitationForm({
           name="disponibilidad_fk"
           options={disponibilidades}
           required
-          defaultValue={String(candidate.disponibilidad_fk)}
+          defaultValue={candidate ? String(candidate.disponibilidad_fk) : undefined}
         />
+        <div className="sm:col-span-2">
+          <CuocMultiSelect
+            id="profesiones_cuoc"
+            label="Profesiones (CUOC)"
+            name="profesiones_cuoc"
+            defaultValues={candidate?.profesiones_cuoc ?? []}
+            helpText="Busca por nombre o denominación oficial y selecciona una o varias profesiones."
+          />
+        </div>
         <div className="sm:col-span-2">
           <CheckboxesHub
             id="cargos"
             label="Cargos de interés"
             name="cargos"
             options={cargos}
-            defaultValues={candidate.cargos.map(String)}
+            defaultValues={candidate?.cargos.map(String) ?? []}
             helpText="Puedes seleccionar varios cargos."
           />
         </div>
@@ -143,23 +228,54 @@ export default function InvitationForm({
             label="Etiquetas"
             name="tags"
             options={tags}
-            defaultValues={candidate.tags.map(String)}
+            defaultValues={candidate?.tags.map(String) ?? []}
             helpText="Puedes seleccionar varias etiquetas."
           />
+        </div>
+
+        <div className="sm:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
+          {!isRegister && candidate?.has_cv && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-(--foreground)">
+                Ya tienes una hoja de vida guardada.
+              </p>
+              <ButtonsHub
+                href={`/api/invitations/${token}/cv`}
+                download
+                variant="secondary"
+                icon="file-text"
+              >
+                Descargar actual
+              </ButtonsHub>
+            </div>
+          )}
+          {!isRegister && candidate && !candidate.has_cv && (
+            <p className="mb-3 text-sm text-(--muted)">
+              Aún no tienes una hoja de vida cargada.
+            </p>
+          )}
+          <label className="block">
+            <span className="ui-field-label">Hoja de vida (opcional)</span>
+            <input
+              ref={cvInputRef}
+              type="file"
+              name="cv"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={chooseCv}
+              className="ui-field-control mt-1.5"
+            />
+          </label>
+          <p className="mt-2 text-xs text-(--muted)">
+            PDF, DOC o DOCX. Máximo 10 MB. {cvHelpText}
+          </p>
+          {cvFile && <p className="mt-2 text-xs text-(--foreground)">Archivo seleccionado: {cvFile.name}</p>}
         </div>
       </div>
 
       <div className="flex flex-col gap-2 border-t border-(--border) pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-(--muted)">
-          Al guardar, el enlace quedará utilizado.
-        </p>
-        <ButtonsHub
-          type="submit"
-          variant="primary"
-          disabled={submitting}
-          className="w-full sm:w-auto"
-        >
-          {submitting ? "Guardando…" : "Guardar mis datos"}
+        <p className="text-xs text-(--muted)">Al guardar, el enlace quedará utilizado.</p>
+        <ButtonsHub type="submit" variant="primary" disabled={submitting} className="w-full sm:w-auto">
+          {submitting ? "Guardando" : isRegister ? "Enviar registro" : "Guardar mis datos"}
         </ButtonsHub>
       </div>
     </form>

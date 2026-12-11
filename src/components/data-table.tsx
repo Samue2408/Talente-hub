@@ -3,6 +3,7 @@
 import { useMemo, useState, type Key, type ReactNode } from "react";
 import ButtonsHub from "@/components/buttons-hub";
 import FilterBar from "@/components/filter-bar";
+import IconsByName from "@/components/iconsByName";
 import StatusPanel from "@/components/status-panel";
 
 export type DataTableColumn<Row> = {
@@ -10,6 +11,8 @@ export type DataTableColumn<Row> = {
   header: ReactNode;
   render: (row: Row) => ReactNode;
   className?: string;
+  sortLabel?: string;
+  sortValue?: (row: Row) => string | number | null;
 };
 
 type DataTableProps<Row> = {
@@ -66,6 +69,10 @@ export default function DataTable<Row>({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [lastResetKey, setLastResetKey] = useState(resetPageKey);
+  const [sortState, setSortState] = useState<{
+    columnId: string;
+    direction: "asc" | "desc";
+  } | null>(null);
 
   // React's recommended pattern for resetting derived state when props change.
   if (resetPageKey !== lastResetKey) {
@@ -79,20 +86,82 @@ export default function DataTable<Row>({
     return rows.filter((row) => getSearchText(row).toLocaleLowerCase().includes(term));
   }, [getSearchText, rows, search]);
 
+  const sortedRows = useMemo(() => {
+    if (!sortState) return filteredRows;
+    const column = columns.find((item) => item.id === sortState.columnId);
+    if (!column?.sortValue) return filteredRows;
+
+    return [...filteredRows].sort((left, right) => {
+      const leftValue = column.sortValue?.(left) ?? null;
+      const rightValue = column.sortValue?.(right) ?? null;
+      if (leftValue === null) return rightValue === null ? 0 : 1;
+      if (rightValue === null) return -1;
+
+      const comparison =
+        typeof leftValue === "number" && typeof rightValue === "number"
+          ? leftValue - rightValue
+          : String(leftValue).localeCompare(String(rightValue), "es", {
+              numeric: true,
+              sensitivity: "base",
+            });
+      return sortState.direction === "asc" ? comparison : -comparison;
+    });
+  }, [columns, filteredRows, sortState]);
+
+  const changeSort = (columnId: string) => {
+    setSortState((current) =>
+      current?.columnId === columnId
+        ? { columnId, direction: current.direction === "asc" ? "desc" : "asc" }
+        : { columnId, direction: "asc" },
+    );
+    setPage(0);
+  };
+
+  const renderColumnHeader = (column: DataTableColumn<Row>) => {
+    if (!column.sortValue) return column.header;
+
+    const isActive = sortState?.columnId === column.id;
+    const nextDirection =
+      isActive && sortState.direction === "asc" ? "descendente" : "ascendente";
+    const icon =
+      isActive && sortState.direction === "asc"
+        ? "arrow-up"
+        : isActive
+          ? "arrow-down"
+          : "arrow-up-down";
+
+    return (
+      <button
+        type="button"
+        onClick={() => changeSort(column.id)}
+        aria-label={`Ordenar por ${column.sortLabel ?? column.id}, ${nextDirection}`}
+        className="inline-flex items-center gap-1.5 text-left hover:text-(--color-primary)"
+      >
+        <span>{column.header}</span>
+        <IconsByName
+          name={icon}
+          size={14}
+          className={isActive ? "text-(--color-tertiary)" : "text-(--muted)"}
+          aria-hidden="true"
+        />
+      </button>
+    );
+  };
+
   const isPaginated = typeof pageSize === "number" && pageSize > 0;
-  const pageCount = isPaginated ? Math.max(1, Math.ceil(filteredRows.length / pageSize)) : 1;
+  const pageCount = isPaginated ? Math.max(1, Math.ceil(sortedRows.length / pageSize)) : 1;
   // `page` is clamped so a filter that shrinks the result set never leaves us empty.
   const currentPage = Math.min(page, pageCount - 1);
   const startIndex = isPaginated ? currentPage * pageSize : 0;
   const visibleRows = isPaginated
-    ? filteredRows.slice(startIndex, startIndex + pageSize)
-    : filteredRows;
-  const rangeStart = filteredRows.length === 0 ? 0 : startIndex + 1;
+    ? sortedRows.slice(startIndex, startIndex + pageSize)
+    : sortedRows;
+  const rangeStart = sortedRows.length === 0 ? 0 : startIndex + 1;
   const rangeEnd = isPaginated
-    ? Math.min(startIndex + pageSize, filteredRows.length)
-    : filteredRows.length;
-  const showPagination = isPaginated && filteredRows.length > pageSize;
-  const showFooter = isPaginated && filteredRows.length > 0;
+    ? Math.min(startIndex + pageSize, sortedRows.length)
+    : sortedRows.length;
+  const showPagination = isPaginated && sortedRows.length > pageSize;
+  const showFooter = isPaginated && sortedRows.length > 0;
 
   const hasToolbar = Boolean(getSearchText || filters || toolbarActions);
 
@@ -141,8 +210,19 @@ export default function DataTable<Row>({
                 <thead>
                   <tr>
                     {columns.map((column) => (
-                      <th key={column.id} scope="col" className={`${headerCellClassName} ${column.className ?? ""}`}>
-                        {column.header}
+                      <th
+                        key={column.id}
+                        scope="col"
+                        aria-sort={
+                          !column.sortValue || sortState?.columnId !== column.id
+                            ? undefined
+                            : sortState.direction === "asc"
+                              ? "ascending"
+                              : "descending"
+                        }
+                        className={`${headerCellClassName} ${column.className ?? ""}`}
+                      >
+                        {renderColumnHeader(column)}
                       </th>
                     ))}
                     {renderActions && (
@@ -185,7 +265,9 @@ export default function DataTable<Row>({
                     <dl className="mt-2.5 grid gap-1.5 text-sm">
                       {columns.slice(1).map((column) => (
                         <div key={column.id} className="flex items-baseline justify-between gap-3">
-                          <dt className="shrink-0 text-xs font-medium text-(--muted)">{column.header}</dt>
+                          <dt className="shrink-0 text-xs font-medium text-(--muted)">
+                            {renderColumnHeader(column)}
+                          </dt>
                           <dd className="min-w-0 break-words text-right">{column.render(row)}</dd>
                         </div>
                       ))}
@@ -202,10 +284,10 @@ export default function DataTable<Row>({
         <div className="flex flex-col gap-2 border-t border-(--border) px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <p className="text-sm text-(--muted)" aria-live="polite">
             {showPagination
-              ? `Mostrando ${rangeStart}–${rangeEnd} de ${filteredRows.length}`
-              : filteredRows.length === 1
+              ? `Mostrando ${rangeStart}–${rangeEnd} de ${sortedRows.length}`
+              : sortedRows.length === 1
                 ? "1 resultado"
-                : `${filteredRows.length} resultados`}
+                : `${sortedRows.length} resultados`}
           </p>
           {showPagination && (
             <div className="flex items-center gap-1.5">

@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ButtonsHub from "@/components/buttons-hub";
 import CheckboxesHub from "@/components/checkboxes-hub";
+import CuocMultiSelect from "@/components/cuoc-multi-select";
 import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
@@ -41,7 +42,13 @@ export default function CandidateForm({
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [selectedCv, setSelectedCv] = useState<File | null>(null);
   const isEdit = mode === "edit" && candidate !== undefined;
+  const cvHelpText = !isEdit
+    ? "Se cargará al crear el aspirante."
+    : candidate.cv_object_key
+      ? "Si seleccionas otro archivo, reemplazará el actual al guardar."
+      : "Se cargará al guardar los cambios.";
   const requiredCatalogsAvailable =
     nivelesAcademicos.length > 0 && disponibilidades.length > 0;
   const selectedCargos = candidate?.cargos.map((cargo) => String(cargo.id)) ?? [];
@@ -74,6 +81,7 @@ export default function CandidateForm({
           notas: optionalText(formData, "notas"),
           cargos: formData.getAll("cargos").map(Number),
           tags: formData.getAll("tags").map(Number),
+          profesiones_cuoc: JSON.parse(String(formData.get("profesiones_cuoc") ?? "[]") || "[]"),
           ...(!isEdit && canAssignOwner
             ? {
                 propietario_psicologa_fk: ownerValue ? Number(ownerValue) : null,
@@ -82,7 +90,7 @@ export default function CandidateForm({
         }),
       });
 
-      const result = (await response.json()) as { error?: string };
+      const result = (await response.json()) as { error?: string; candidateId?: number };
       if (!response.ok) {
         throw new Error(
           result.error ??
@@ -90,11 +98,29 @@ export default function CandidateForm({
         );
       }
 
+      const savedCandidateId = isEdit ? candidate.id : result.candidateId;
+      if (selectedCv && savedCandidateId) {
+        const cvForm = new FormData();
+        cvForm.set("file", selectedCv);
+        const cvResponse = await fetch(`/api/candidates/${savedCandidateId}/cv`, { method: "POST", body: cvForm });
+        const cvResult = (await cvResponse.json().catch(() => ({}))) as { error?: string };
+        if (!cvResponse.ok) {
+          throw new Error(
+            cvResult.error ??
+              (isEdit
+                ? "El aspirante se actualizó, pero no se pudo cargar la hoja de vida"
+                : "El aspirante se creó, pero no se pudo cargar la hoja de vida"),
+          );
+        }
+      }
+
       if (!isEdit) form.reset();
       onSaved?.();
 
       if (isEdit) {
         router.push(`/candidatos/${candidate.id}`);
+      } else if (result.candidateId) {
+        router.push(`/candidatos/${result.candidateId}`);
       }
       router.refresh();
     } catch (submitError) {
@@ -115,7 +141,7 @@ export default function CandidateForm({
 
       <form
         onSubmit={submitCandidate}
-        className={`grid min-w-0 grid-cols-1 gap-5 ${isEdit ? "md:grid-cols-2" : ""}`}
+        className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2"
       >
         <InputsHub
           id="nombres"
@@ -196,7 +222,16 @@ export default function CandidateForm({
             El aspirante quedará a tu nombre como propietaria.
           </p>
         )}
-        <div className={isEdit ? "md:col-span-2" : undefined}>
+        <div className="md:col-span-2">
+          <CuocMultiSelect
+            id="profesiones_cuoc"
+            label="Profesiones (CUOC)"
+            name="profesiones_cuoc"
+            defaultValues={candidate?.profesiones_cuoc ?? []}
+            helpText="Busca por nombre o denominación oficial y selecciona una o varias profesiones."
+          />
+        </div>
+        <div className="md:col-span-2">
           <CheckboxesHub
             id="cargos"
             label="Cargos"
@@ -206,7 +241,7 @@ export default function CandidateForm({
             helpText="Puedes seleccionar varios cargos."
           />
         </div>
-        <div className={isEdit ? "md:col-span-2" : undefined}>
+        <div className="md:col-span-2">
           <CheckboxesHub
             id="tags"
             label="Etiquetas"
@@ -216,7 +251,7 @@ export default function CandidateForm({
             helpText="Puedes seleccionar varias etiquetas."
           />
         </div>
-        <div className={isEdit ? "md:col-span-2" : undefined}>
+        <div className="md:col-span-2">
           <TextareasHub
             id="observacion_cand"
             label="Observaciones"
@@ -224,7 +259,7 @@ export default function CandidateForm({
             defaultValue={candidate?.observacion_cand ?? undefined}
           />
         </div>
-        <div className={isEdit ? "md:col-span-2" : undefined}>
+        <div className="md:col-span-2">
           <TextareasHub
             id="notas"
             label="Notas"
@@ -232,12 +267,46 @@ export default function CandidateForm({
             defaultValue={candidate?.notas ?? undefined}
           />
         </div>
+
+        <div className="md:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
+          {isEdit && candidate?.cv_object_key && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-(--foreground)">
+                Ya hay una hoja de vida cargada.
+              </p>
+              <ButtonsHub
+                href={`/api/candidates/${candidate.id}/cv`}
+                download
+                variant="secondary"
+                icon="file-text"
+              >
+                Descargar actual
+              </ButtonsHub>
+            </div>
+          )}
+          {isEdit && !candidate?.cv_object_key && (
+            <p className="mb-3 text-sm text-(--muted)">
+              Este aspirante aún no tiene una hoja de vida cargada.
+            </p>
+          )}
+          <label className="block">
+            <span className="ui-field-label">Hoja de vida (opcional)</span>
+            <input
+              id="cv"
+              name="cv"
+              type="file"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="ui-field-control mt-1.5"
+              onChange={(e) => setSelectedCv(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <p className="mt-2 text-xs text-(--muted)">
+            PDF, DOC o DOCX. Máximo 10 MB. {cvHelpText}
+          </p>
+          {selectedCv && <p className="mt-2 text-xs text-(--foreground)">Archivo seleccionado: {selectedCv.name}</p>}
+        </div>
         <div
-          className={`mt-1 flex flex-wrap items-center justify-end gap-3 border-t border-(--border) pt-4 ${
-            isEdit
-              ? "md:col-span-2"
-              : "sticky bottom-0 -mx-4 bg-(--surface) px-4 py-3 sm:-mx-6 sm:px-6"
-          }`}
+          className="mt-1 flex flex-wrap items-center justify-end gap-3 border-t border-(--border) pt-4 md:col-span-2"
         >
           {isEdit && candidate && (
             <ButtonsHub href={`/candidatos/${candidate.id}`} variant="ghost">

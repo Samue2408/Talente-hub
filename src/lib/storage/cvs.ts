@@ -47,8 +47,20 @@ export async function storeCandidateCv(
   file: File,
   format: CvFormat,
 ): Promise<string> {
-  const bucket = await getBucket();
   const key = `candidatos/${candidateId}/${crypto.randomUUID()}.${format.extension}`;
+  return storeCv(key, file, format);
+}
+
+export async function storeInvitationCandidateCv(
+  file: File,
+  format: CvFormat,
+): Promise<string> {
+  const key = `candidatos/invitaciones/${crypto.randomUUID()}.${format.extension}`;
+  return storeCv(key, file, format);
+}
+
+async function storeCv(key: string, file: File, format: CvFormat): Promise<string> {
+  const bucket = await getBucket();
 
   await bucket.put(key, await file.arrayBuffer(), {
     httpMetadata: { contentType: format.contentType },

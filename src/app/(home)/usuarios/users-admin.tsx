@@ -34,6 +34,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
   const [createOpen, setCreateOpen] = useState(false);
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -118,7 +119,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
     [roleFilter, statusFilter, users],
   );
 
-  const hasActiveFilters = Boolean(roleFilter || statusFilter);
+  const activeFilterCount = [roleFilter, statusFilter].filter(Boolean).length;
   const clearFilters = () => {
     setRoleFilter("");
     setStatusFilter("");
@@ -153,6 +154,64 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
     },
   ];
 
+  const filters = (
+    <div
+      id="users-table-search-filters"
+      hidden={!filtersOpen}
+      className={`min-w-0 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-3 sm:p-4 ${
+        filtersOpen
+          ? "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+          : "hidden"
+      }`}
+    >
+      <TableFilterSelect
+        id="users-filter-role"
+        label="Filtrar por rol"
+        allLabel="Rol: todos"
+        value={roleFilter}
+        options={[
+          { value: "SUPERADMIN", label: "Superadmin" },
+          { value: "PSICOLOGA", label: "Psicóloga" },
+        ]}
+        onChange={setRoleFilter}
+        fullWidth
+      />
+      <TableFilterSelect
+        id="users-filter-status"
+        label="Filtrar por estado"
+        allLabel="Estado: todos"
+        value={statusFilter}
+        options={[
+          { value: "active", label: "Activas" },
+          { value: "inactive", label: "Inactivas" },
+        ]}
+        onChange={setStatusFilter}
+        fullWidth
+      />
+      {activeFilterCount > 0 && (
+        <ButtonsHub variant="ghost" onClick={clearFilters} className="justify-self-start">
+          Limpiar
+        </ButtonsHub>
+      )}
+    </div>
+  );
+  const filterToggle = (
+    <ButtonsHub
+      variant="secondary"
+      icon="list-filter"
+      onClick={() => setFiltersOpen((current) => !current)}
+      ariaExpanded={filtersOpen}
+      ariaControls="users-table-search-filters"
+    >
+      Filtros
+      {activeFilterCount > 0 && (
+        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-(--brand-soft) px-1.5 text-xs text-(--brand-ink)">
+          {activeFilterCount}
+        </span>
+      )}
+    </ButtonsHub>
+  );
+
   return (
     <PageContainer>
       <PageHeader
@@ -180,41 +239,8 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           getSearchText={(user) => `${user.nombres} ${user.apellidos} ${user.email} ${user.rol_nombre}`}
           searchId="users-table-search"
           searchPlaceholder="Buscar cuenta…"
-          filters={
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
-              <TableFilterSelect
-                id="users-filter-role"
-                label="Filtrar por rol"
-                allLabel="Rol: todos"
-                value={roleFilter}
-                options={[
-                  { value: "SUPERADMIN", label: "Superadmin" },
-                  { value: "PSICOLOGA", label: "Psicóloga" },
-                ]}
-                onChange={setRoleFilter}
-              />
-              <TableFilterSelect
-                id="users-filter-status"
-                label="Filtrar por estado"
-                allLabel="Estado: todos"
-                value={statusFilter}
-                options={[
-                  { value: "active", label: "Activas" },
-                  { value: "inactive", label: "Inactivas" },
-                ]}
-                onChange={setStatusFilter}
-              />
-              {hasActiveFilters && (
-                <ButtonsHub
-                  variant="ghost"
-                  onClick={clearFilters}
-                  className="justify-self-start sm:col-span-2 lg:col-span-1"
-                >
-                  Limpiar
-                </ButtonsHub>
-              )}
-            </div>
-          }
+          filters={filters}
+          toolbarActions={filterToggle}
           resetPageKey={`${roleFilter}|${statusFilter}`}
           pageSize={10}
           loading={loading}

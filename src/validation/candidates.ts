@@ -10,6 +10,16 @@ const uniqueIds = z
   .default([])
   .refine((ids) => new Set(ids).size === ids.length);
 
+const cuocSelections = z
+  .array(
+    z.object({
+      codigo: z.string().trim().min(1).max(10),
+      denominacion: z.string().trim().max(160).nullable().optional(),
+    }),
+  )
+  .default([])
+  .refine((items) => new Set(items.map((i) => i.codigo)).size === items.length);
+
 const emailSchema = z
   .string()
   .trim()
@@ -29,6 +39,7 @@ export const createCandidateSchema = z.object({
   notas: optionalText,
   cargos: uniqueIds,
   tags: uniqueIds,
+  profesiones_cuoc: cuocSelections,
   propietario_psicologa_fk: z.number().int().positive().nullable().optional(),
 });
 

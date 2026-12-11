@@ -12,7 +12,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - **Hojas de vida en R2**: adjuntar, reemplazar, descargar y eliminar desde la ficha (`/api/candidates/[id]/cv`). PDF/DOC/DOCX, máximo 10 MB; descarga privada validando propiedad.
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
 - **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
-- **Invitaciones de actualización**: la ficha crea enlaces de un solo uso (`/invitacion/[token]`, vigencia 7/14/30 días), el aspirante actualiza contacto, nivel, disponibilidad, cargos y tags sin iniciar sesión; se pueden revocar. Ruta pública en `middleware.ts`; token de 32 bytes hasheado en `invitaciones.token_hash`.
+- **Invitaciones de actualización**: la ficha crea enlaces de un solo uso (`/invitacion/[token]`, vigencia 7/14/30 días), el aspirante actualiza contacto, nivel, disponibilidad, cargos y tags sin iniciar sesión; se pueden revocar. Ruta pública en `middleware.ts`; token de 32 bytes hasheado en `invitaciones.token_hash`. Los endpoints API de token y revocación comparten el segmento `[id]` para evitar slugs dinámicos incompatibles en Next.js.
 - **CRUD de catálogos** (solo SUPERADMIN): `/catalogos` con pestañas para niveles, disponibilidades, cargos y etiquetas; crear, renombrar y eliminar. La API vive en `/api/admin/catalogs[/[key][/[id]]]`. Un registro en uso no se puede borrar (409); los conteos de uso salen de `candidatos` y las tablas puente. Verificación local 13/13 + UI 5/5 (crear, renombrar y eliminar desde el navegador).
 - Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2**, **21/21 de invitaciones** y **13/13 de catálogos**.
 - Pendiente de código: dashboard avanzado y archivo/estados (estos últimos requieren columnas nuevas con autorización).
@@ -47,7 +47,7 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --local   # solo con auto
 cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin autorización
 ```
 
-- Aplicadas en local: 0001–0006. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
+- Aplicadas en local: 0001–0008 el 2026-12-11. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
 - `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
 - **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota está limpia salvo el SUPERADMIN copiado de local (`ing.maldonadom@outlook.com`, misma contraseña); no hay aspirantes ni invitaciones.
 
