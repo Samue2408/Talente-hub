@@ -3,7 +3,7 @@
 Continuidad del proyecto. Actualizar al terminar cada tarea. Máx. ~50 líneas.
 Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CONTEXT.md`.
 
-## Estado actual (verificado 2026-12-08)
+## Estado actual (verificado 2026-12-11)
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Implementados y probados manualmente: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
@@ -12,12 +12,13 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - **Hojas de vida en R2**: adjuntar, reemplazar, descargar y eliminar desde la ficha (`/api/candidates/[id]/cv`). PDF/DOC/DOCX, máximo 10 MB; descarga privada validando propiedad.
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
 - **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
-- Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia y **30/30 de hojas de vida en R2**.
-- Pendientes de código: archivo, invitaciones, dashboard avanzado.
+- **Invitaciones de actualización**: la ficha crea enlaces de un solo uso (`/invitacion/[token]`, vigencia 7/14/30 días), el aspirante actualiza contacto, nivel, disponibilidad, cargos y tags sin iniciar sesión; se pueden revocar. Ruta pública en `proxy.ts`; token de 32 bytes hasheado en `invitaciones.token_hash`.
+- Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2** y **21/21 de invitaciones**.
+- Pendientes de código: archivo, CRUD de catálogos, dashboard avanzado.
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Sin CRUD de catálogos: hoy solo se cambian por SQL.
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
-- D1 local: 4 usuarios, 2 candidatos (uno lo creó el usuario durante las pruebas), 0 invitaciones.
+- D1 local: 4 usuarios, 2 candidatos reales (id 1 Jefferson, propietaria 4; id 8 Ana Lucía, propietaria 9), 0 invitaciones.
 
 ## Decisiones vigentes
 
@@ -27,6 +28,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Superadmin crea candidatos con o sin propietaria, pero nunca es propietaria.
 - **Asignación:** solo a psicólogas activas o a “sin asignar”; el correo único por propietaria también se valida al transferir. La propietaria actual se muestra aunque esté inactiva.
 - **Hojas de vida:** privadas en R2 (`CVS_BUCKET`), clave `candidatos/{id}/{uuid}.{ext}`; el nombre original va codificado en `customMetadata.filename`. La descarga se sirve con `Content-Disposition: attachment` y `no-store`.
+- **Invitaciones:** tabla `invitaciones` ya existía en `0001`; no requiere migración. Token de 32 bytes, solo se guarda su SHA-256; el enlace se muestra una sola vez. Consumir el token es un `UPDATE ... WHERE estado = 'active'` y los datos se escriben en un `batch` (si falla, el enlace vuelve a `active`). El correo único por propietaria también se valida aquí.
 - No se agregan columnas (`archivado`, `contratado`) sin autorización → el dashboard solo muestra total + recientes.
 - Seed con `INSERT OR IGNORE`: idempotente y respeta el `UNIQUE(nombre)`.
 - **UI:** tokens y reglas en `AGENTS.md` §Arquitectura. `--brand` es fijo en ambos temas; los estados usan `-success` / `-warning` / `-danger` con fondos `-soft`.
@@ -57,11 +59,16 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 - Para revisar pantallas autenticadas: Chrome headless + CDP y una sesión temporal en la D1 **local** (borrarla después). Nunca en remoto.
 - En dev local `object.writeHttpMetadata(headers)` de R2 falla (`Cannot stringify arbitrary non-POJOs`): usar la extensión de la clave para el `Content-Type` y `object.arrayBuffer()` para el cuerpo.
 
+## Despliegue (criterio)
+
+- **Cuándo:** con `tsc` + `build` verdes y las pruebas manuales locales cerradas (login, aspirantes, CV, invitaciones). No hace falta esperar al CRUD de catálogos ni al dashboard avanzado.
+- **Antes:** `wrangler login` (la sesión actual está vencida), backup `d1 export --remote`, revisar `migrations list --remote` y buscar correos duplicados por propietaria antes de aplicar `0006`.
+- **Orden (con autorización):** backup → `migrations apply --remote` → secret `SETUP_SECRET` → `npm run deploy` → smoke tests.
+- **Smoke tests:** login de ambos roles, listado/ficha, edición, asignación, subida y **descarga real de CV en R2**, crear/usar/revocar invitación y aislamiento entre psicólogas. Usar aspirantes de prueba y borrarlos al final.
+
 ## Próximos pasos
 
-1. Validación manual de aislamiento con credenciales reales (el usuario la hará).
-2. Pantalla de administración de catálogos (SUPERADMIN).
-3. Invitaciones (requiere migración nueva).
-4. Archivo/estados → pedir autorización; luego dashboard avanzado.
-5. Aplicar `0005` y `0006` en remoto y desplegar → requieren autorización explícita.
-6. Verificar la subida/descarga real de CV contra R2 remoto al desplegar (hoy probado en local).
+1. Prueba manual de invitaciones con un enlace real (el usuario).
+2. Validación manual de aislamiento con credenciales reales (el usuario).
+3. CRUD de catálogos (SUPERADMIN) y dashboard avanzado; archivo/estados requiere autorización.
+4. Aplicar `0005` y `0006` en remoto y desplegar → requieren autorización explícita.
