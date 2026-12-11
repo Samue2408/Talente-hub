@@ -50,8 +50,8 @@ cmd /c npm run deploy     # deploy remoto — REQUIERE AUTORIZACIÓN
 
 ## Arquitectura (cómo está cableado)
 
-- **Request flow:** `src/proxy.ts` (convención Next 16; el matcher **excluye `api`** y estáticos) → `src/app/(auth)/login` público → grupo `src/app/(home)/*` protegido por `requirePageAuth()` en `(home)/layout.tsx`. `src/app/page.tsx` es **código muerto**: `next.config.ts` ya redirige `/` → `/dashboard` (308).
-- **Cada API se auto-protege** (el proxy no las ve): `requireAuth()` / `requireRole(...)` de `src/lib/auth/authorization.ts`. `POST /api/setup/admin` es la excepción: se protege con `SETUP_SECRET` + guard de "ya existe un SUPERADMIN".
+- **Request flow:** `src/middleware.ts` (edge; OpenNext **no** soporta `proxy.ts` de Next 16 porque se compila como middleware Node), el matcher **excluye `api`** y estáticos → `src/app/(auth)/login` público → grupo `src/app/(home)/*` protegido por `requirePageAuth()` en `(home)/layout.tsx`. `src/app/page.tsx` es **código muerto**: `next.config.ts` ya redirige `/` → `/dashboard` (308).
+- **Cada API se auto-protege** (el middleware no las ve): `requireAuth()` / `requireRole(...)` de `src/lib/auth/authorization.ts`. `POST /api/setup/admin` es la excepción: se protege con `SETUP_SECRET` + guard de "ya existe un SUPERADMIN".
 - **Sesiones:** `src/lib/auth/session.ts` (token aleatorio 32B → SHA-256 en `sesiones.token_hash`; cookie httpOnly/sameSite=strict; 1 día de expiración). `src/lib/auth/password.ts` = PBKDF2-SHA256 100k iteraciones, comparación constante. `src/lib/auth/login.ts` + `login-rate-limit.ts` = 5 intentos / 15 min por `hash(email|ip)`.
 - **Acceso a datos:** siempre vía `getCloudflareContext()` de `@opennextjs/cloudflare` → `env.DB`. Reparto: `src/lib/db/candidates.ts`, `src/lib/users/users.service.ts`, `src/lib/session/sessions.service.ts`.
 - **Ya preparado y sin usar** (listo para el paso de perfil/edición): `assertCandidateAccess`, `canAccessCandidate`, `AuthorizationError`, `authorizationErrorResponse` en `src/lib/auth/authorization.ts`.

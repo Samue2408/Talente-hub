@@ -12,7 +12,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - **Hojas de vida en R2**: adjuntar, reemplazar, descargar y eliminar desde la ficha (`/api/candidates/[id]/cv`). PDF/DOC/DOCX, máximo 10 MB; descarga privada validando propiedad.
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
 - **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
-- **Invitaciones de actualización**: la ficha crea enlaces de un solo uso (`/invitacion/[token]`, vigencia 7/14/30 días), el aspirante actualiza contacto, nivel, disponibilidad, cargos y tags sin iniciar sesión; se pueden revocar. Ruta pública en `proxy.ts`; token de 32 bytes hasheado en `invitaciones.token_hash`.
+- **Invitaciones de actualización**: la ficha crea enlaces de un solo uso (`/invitacion/[token]`, vigencia 7/14/30 días), el aspirante actualiza contacto, nivel, disponibilidad, cargos y tags sin iniciar sesión; se pueden revocar. Ruta pública en `middleware.ts`; token de 32 bytes hasheado en `invitaciones.token_hash`.
 - Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2** y **21/21 de invitaciones**.
 - Pendientes de código: archivo, CRUD de catálogos, dashboard avanzado.
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
@@ -45,8 +45,9 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --local   # solo con auto
 cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin autorización
 ```
 
-- Aplicadas en local: 0001, 0002, 0003, 0004, 0005 y **0006_candidate_email_unique**; remote sigue pendiente.
+- Aplicadas en local: 0001–0006. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
 - `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
+- **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota estaba vacía (0 usuarios, 0 aspirantes, 0 invitaciones) y sigue sin usuarios: falta crear el primer SUPERADMIN.
 
 ## Errores a evitar
 
@@ -58,17 +59,20 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 - `POST /api/setup/admin` ya lee `SETUP_SECRET` desde `getCloudflareContext().env` (corregido).
 - Para revisar pantallas autenticadas: Chrome headless + CDP y una sesión temporal en la D1 **local** (borrarla después). Nunca en remoto.
 - En dev local `object.writeHttpMetadata(headers)` de R2 falla (`Cannot stringify arbitrary non-POJOs`): usar la extensión de la clave para el `Content-Type` y `object.arrayBuffer()` para el cuerpo.
+- **OpenNext no soporta `proxy.ts` de Next 16** (lo compila como middleware Node y aborta el build): usar `src/middleware.ts`, que sí genera middleware edge.
+- Si `.open-next` queda bloqueado en Windows (EPERM al desplegar), el dev server suele tener un handle: desplegar desde un worktree con `node_modules` copiado (Turbopack rechaza un junction que sale del proyecto).
 
 ## Despliegue (criterio)
 
 - **Cuándo:** con `tsc` + `build` verdes y las pruebas manuales locales cerradas (login, aspirantes, CV, invitaciones). No hace falta esperar al CRUD de catálogos ni al dashboard avanzado.
-- **Antes:** `wrangler login` (la sesión actual está vencida), backup `d1 export --remote`, revisar `migrations list --remote` y buscar correos duplicados por propietaria antes de aplicar `0006`.
+- **Antes:** `wrangler login`, backup `d1 export --remote`, revisar `migrations list --remote` y buscar correos duplicados por propietaria antes de aplicar `0006`.
 - **Orden (con autorización):** backup → `migrations apply --remote` → secret `SETUP_SECRET` → `npm run deploy` → smoke tests.
 - **Smoke tests:** login de ambos roles, listado/ficha, edición, asignación, subida y **descarga real de CV en R2**, crear/usar/revocar invitación y aislamiento entre psicólogas. Usar aspirantes de prueba y borrarlos al final.
+- **Hecho en producción:** `/`, `/login`, `/dashboard` protegido, `/invitacion/[token]` público, APIs 401 sin sesión y ficha privada redirigida. Pendiente: crear el SUPERADMIN y repetir los smoke tests con sesión real.
 
 ## Próximos pasos
 
-1. Prueba manual de invitaciones con un enlace real (el usuario).
-2. Validación manual de aislamiento con credenciales reales (el usuario).
+1. Crear el primer SUPERADMIN en producción y probar login (el usuario).
+2. Prueba manual de invitaciones con un enlace real y aislamiento entre psicólogas.
 3. CRUD de catálogos (SUPERADMIN) y dashboard avanzado; archivo/estados requiere autorización.
-4. Aplicar `0005` y `0006` en remoto y desplegar → requieren autorización explícita.
+4. Rotar `SETUP_SECRET` si se reutilizó el de desarrollo y revisar R2 remoto con una subida/descarga real.
