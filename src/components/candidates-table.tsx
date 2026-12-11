@@ -221,13 +221,22 @@ export default function CandidatesTable({
       noResultsTitle="No se encontraron aspirantes con esa búsqueda."
       actionsHeader="Ficha"
       renderActions={(candidate) => (
-        <ButtonsHub
-          href={`/candidatos/${candidate.id}`}
-          variant="ghost"
-          icon="eye"
-          ariaLabel={`Ver ficha de ${candidate.nombres} ${candidate.apellidos}`}
-          title="Ver ficha"
-        />
+        <>
+          <ButtonsHub
+            href={`/candidatos/${candidate.id}`}
+            variant="ghost"
+            icon="eye"
+            ariaLabel={`Ver ficha de ${candidate.nombres} ${candidate.apellidos}`}
+            title="Ver ficha"
+          />
+          <ButtonsHub
+            href={`/candidatos/${candidate.id}#invitaciones`}
+            variant="ghost"
+            icon="mail"
+            ariaLabel={`Crear enlace de invitación para ${candidate.nombres} ${candidate.apellidos}`}
+            title="Invitar"
+          />
+        </>
       )}
     />
   );

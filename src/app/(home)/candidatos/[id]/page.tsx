@@ -139,6 +139,13 @@ export default async function CandidateDetailPage({
               Volver
             </ButtonsHub>
             <ButtonsHub
+              href="#invitaciones"
+              variant="secondary"
+              icon="mail"
+            >
+              Invitar
+            </ButtonsHub>
+            <ButtonsHub
               href={`/candidatos/${candidate.id}/editar`}
               variant="primary"
               icon="pencil"
@@ -297,16 +304,18 @@ export default async function CandidateDetailPage({
             </p>
           </SurfaceCard>
 
-          <SurfaceCard title="Invitaciones">
-            <p className="mb-4 text-sm text-(--muted)">
-              Comparte un enlace para que el aspirante actualice sus datos de
-              contacto y perfil. Cada enlace es de un solo uso.
-            </p>
-            <CandidateInvitations
-              candidateId={candidate.id}
-              invitations={invitations}
-            />
-          </SurfaceCard>
+          <div id="invitaciones" className="scroll-mt-24">
+            <SurfaceCard title="Invitaciones">
+              <p className="mb-4 text-sm text-(--muted)">
+                Comparte un enlace para que el aspirante actualice sus datos de
+                contacto y perfil. Cada enlace es de un solo uso.
+              </p>
+              <CandidateInvitations
+                candidateId={candidate.id}
+                invitations={invitations}
+              />
+            </SurfaceCard>
+          </div>
         </div>
       </div>
     </PageContainer>
