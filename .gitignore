@@ -50,3 +50,7 @@ next-env.d.ts
 
 
 !.dev.vars.example
+
+# Local source data (do not commit/deploy)
+PerfilesOcupacionales-Excel-*.xlsx
+scripts/cuoc-data.json

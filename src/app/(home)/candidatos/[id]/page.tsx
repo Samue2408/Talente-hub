@@ -168,7 +168,7 @@ export default async function CandidateDetailPage({
         )}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(20rem,1fr)] xl:items-start">
         <div className="space-y-5">
           <SurfaceCard title="Datos personales">
             <dl className="grid gap-4 sm:grid-cols-2">
@@ -203,6 +203,21 @@ export default async function CandidateDetailPage({
               </Field>
               <Field label="Disponibilidad">
                 <AvailabilityPill value={candidate.disponibilidad} />
+              </Field>
+              <Field label="Profesiones (CUOC)" wide>
+                {(candidate.profesiones_cuoc ?? []).length === 0 ? (
+                  <span className="text-(--muted)">Sin profesiones CUOC asignadas.</span>
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {(candidate.profesiones_cuoc ?? []).map((item) => (
+                      <li key={item.codigo}>
+                        <span className="inline-flex items-center rounded-full bg-(--brand-soft) px-2.5 py-1 text-xs font-medium text-(--color-primary) ring-1 ring-inset ring-(--border)">
+                          {item.denominacion ? `${item.nombre} (${item.denominacion})` : item.nombre}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </Field>
               <Field label="Cargos" wide>
                 <ChipList items={candidate.cargos} empty="Sin cargos asignados." />

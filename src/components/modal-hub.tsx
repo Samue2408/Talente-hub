@@ -42,7 +42,7 @@ export default function ModalHub({
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      className={`m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-[var(--radius-panel)] border border-(--border) bg-(--surface) p-0 text-(--foreground) shadow-2xl backdrop:bg-(--foreground)/40 backdrop:backdrop-blur-[2px] ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}
+      className={`m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-hidden rounded-[var(--radius-panel)] border border-(--border) bg-(--surface) p-0 text-(--foreground) shadow-2xl backdrop:bg-(--foreground)/40 backdrop:backdrop-blur-[2px] ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}
     >
       <div className="flex items-start justify-between gap-4 border-b border-(--border) px-4 py-4 sm:px-6">
         <div className="min-w-0 space-y-1">
@@ -53,7 +53,7 @@ export default function ModalHub({
         </div>
         <ButtonsHub variant="ghost" icon="close" ariaLabel="Cerrar" onClick={onClose} className="-mr-1 shrink-0" />
       </div>
-      <div className="p-4 sm:p-6">{children}</div>
+      <div className="max-h-[calc(90dvh-5.5rem)] overflow-y-auto p-4 sm:p-6">{children}</div>
     </dialog>
   );
 }

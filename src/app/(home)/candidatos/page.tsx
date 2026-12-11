@@ -5,10 +5,12 @@ import SurfaceCard from "@/components/surface-card";
 import { requirePageAuth } from "@/lib/auth/auth";
 import { getCandidateCatalogs, listCandidates } from "@/lib/db/candidates";
 import CandidateCreateDialog from "./candidate-create-dialog";
+import RegistrationInvitationDialog from "./registration-invitation-dialog";
 
 const candidateColumns: CandidateColumn[] = [
   { key: "name", label: "Aspirante" },
   { key: "email", label: "Correo" },
+  { key: "profesiones", label: "Profesiones (CUOC)" },
   { key: "cargos", label: "Cargos" },
   { key: "disponibilidad", label: "Disponibilidad" },
   { key: "referido_por", label: "Referido por" },
@@ -25,7 +27,8 @@ export default async function CandidatesPage() {
     items.map(({ id, nombre }) => ({ value: String(id), label: nombre }));
   const columns = [...candidateColumns];
   if (auth.user.role === "SUPERADMIN") {
-    columns.splice(5, 0, { key: "propietaria", label: "Propietaria" });
+    const cvIndex = columns.findIndex((c) => c.key === "hoja_de_vida");
+    columns.splice(cvIndex >= 0 ? cvIndex : columns.length, 0, { key: "propietaria", label: "Propietaria" });
   }
 
   return (
@@ -36,17 +39,26 @@ export default async function CandidatesPage() {
           ? "Consulta los perfiles registrados en el equipo."
           : "Consulta los perfiles asignados a tu cuenta."}
         actions={
-          <CandidateCreateDialog
-            nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
-            disponibilidades={toOptions(catalogs.disponibilidades)}
-            cargos={toOptions(catalogs.cargos)}
-            tags={toOptions(catalogs.tags)}
-            psicologas={catalogs.psicologas.map((psychologist) => ({
-              value: String(psychologist.id),
-              label: `${psychologist.nombres} ${psychologist.apellidos}`,
-            }))}
-            canAssignOwner={auth.user.role === "SUPERADMIN"}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <CandidateCreateDialog
+              nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
+              disponibilidades={toOptions(catalogs.disponibilidades)}
+              cargos={toOptions(catalogs.cargos)}
+              tags={toOptions(catalogs.tags)}
+              psicologas={catalogs.psicologas.map((psychologist) => ({
+                value: String(psychologist.id),
+                label: `${psychologist.nombres} ${psychologist.apellidos}`,
+              }))}
+              canAssignOwner={auth.user.role === "SUPERADMIN"}
+            />
+            <RegistrationInvitationDialog
+              canAssignOwner={auth.user.role === "SUPERADMIN"}
+              psicologas={catalogs.psicologas.map((psychologist) => ({
+                value: String(psychologist.id),
+                label: `${psychologist.nombres} ${psychologist.apellidos}`,
+              }))}
+            />
+          </div>
         }
       />
 

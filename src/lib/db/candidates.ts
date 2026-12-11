@@ -4,6 +4,7 @@ import {
   type AuthContext,
 } from "@/lib/auth/auth";
 import { getDatabase } from "@/lib/db/client";
+import { resolveCuocSelections } from "@/lib/cuoc";
 
 export type CandidateListItem = {
   id: number;
@@ -13,6 +14,7 @@ export type CandidateListItem = {
   disponibilidad: string | null;
   referido_por: string | null;
   cargos: string;
+  profesiones: string;
   has_cv: number;
   propietario_psicologa_fk: number | null;
   propietario_nombre: string | null;
@@ -37,6 +39,12 @@ export type CandidateCatalogs = {
   psicologas: CandidatePsychologistOption[];
 };
 
+export type CandidateCuocItem = {
+  codigo: string;
+  nombre: string;
+  denominacion: string | null;
+};
+
 export type CreateCandidateInput = {
   nombres: string;
   apellidos: string;
@@ -50,6 +58,7 @@ export type CreateCandidateInput = {
   notas: string | null;
   cargos: number[];
   tags: number[];
+  profesiones_cuoc?: Array<{ codigo: string; denominacion?: string | null }>;
   propietario_psicologa_fk?: number | null;
 };
 
@@ -78,6 +87,7 @@ export type CandidateDetail = {
   propietario_nombre: string | null;
   cargos: CandidateCatalogItem[];
   tags: CandidateCatalogItem[];
+  profesiones_cuoc: CandidateCuocItem[];
 };
 
 export class CandidateReferenceError extends Error {
@@ -218,9 +228,10 @@ export async function candidateEmailTaken(
 async function assertCatalogSelections(
   db: D1Database,
   input: UpdateCandidateInput,
-): Promise<{ cargoIds: number[]; tagIds: number[] }> {
+): Promise<{ cargoIds: number[]; tagIds: number[]; profesiones: CandidateCuocItem[] }> {
   const cargoIds = [...new Set(input.cargos)];
   const tagIds = [...new Set(input.tags)];
+  const profesiones = resolveCuocSelections(input.profesiones_cuoc ?? []);
   const [validLevel, validAvailability, validJobs, validTags] = await Promise.all([
     catalogIdsExist(db, "nivel_academico", [input.nivel_academico_fk]),
     catalogIdsExist(db, "disponibilidades", [input.disponibilidad_fk]),
@@ -232,7 +243,12 @@ async function assertCatalogSelections(
     throw new CandidateReferenceError("Uno o más valores de catálogo ya no son válidos");
   }
 
-  return { cargoIds, tagIds };
+  const requested = [...new Set((input.profesiones_cuoc ?? []).map((p) => String(p.codigo ?? "").trim()).filter(Boolean))];
+  if (requested.length !== profesiones.length) {
+    throw new CandidateReferenceError("Una o más profesiones CUOC seleccionadas ya no son válidas");
+  }
+
+  return { cargoIds, tagIds, profesiones };
 }
 
 export async function createCandidate(
@@ -352,7 +368,7 @@ export async function updateCandidate(
     );
   }
 
-  const { cargoIds, tagIds } = await assertCatalogSelections(db, input);
+  const { cargoIds, tagIds, profesiones } = await assertCatalogSelections(db, input);
 
   const statements = [
     db.prepare(`
@@ -393,6 +409,14 @@ export async function updateCandidate(
       db
         .prepare("INSERT INTO candidatos_tag (candidato_fk, tag_fk) VALUES (?, ?)")
         .bind(candidateId, tagId),
+    ),
+    db.prepare("DELETE FROM candidatos_cuoc WHERE candidato_fk = ?").bind(candidateId),
+    ...profesiones.map((prof) =>
+      db
+        .prepare(
+          "INSERT OR IGNORE INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion) VALUES (?, ?, ?, ?)",
+        )
+        .bind(candidateId, prof.codigo, prof.nombre, prof.denominacion),
     ),
   ];
 
@@ -639,7 +663,33 @@ export async function listCandidates(
       `,
     )
     .bind(...params)
-    .all<CandidateListItem>();
+    .all<Omit<CandidateListItem, "profesiones">>();
 
-  return result.results;
+  const rows = result.results as Array<Omit<CandidateListItem, "profesiones"> & { profesiones?: string }>;
+  if (rows.length === 0) return [] as CandidateListItem[];
+
+  const ids = rows.map((r) => r.id);
+  const placeholders = ids.map(() => "?").join(", ");
+  const profs = await db
+    .prepare(
+      `SELECT candidato_fk, nombre, denominacion
+       FROM candidatos_cuoc
+       WHERE candidato_fk IN (${placeholders})
+       ORDER BY nombre COLLATE NOCASE, denominacion COLLATE NOCASE`,
+    )
+    .bind(...ids)
+    .all<{ candidato_fk: number; nombre: string; denominacion: string | null }>();
+
+  const byCandidate = new Map<number, string[]>();
+  for (const p of profs.results) {
+    const label = p.denominacion ? `${p.nombre} (${p.denominacion})` : p.nombre;
+    const list = byCandidate.get(p.candidato_fk) ?? [];
+    list.push(label);
+    byCandidate.set(p.candidato_fk, list);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    profesiones: (byCandidate.get(row.id) ?? []).join(", "),
+  }));
 }

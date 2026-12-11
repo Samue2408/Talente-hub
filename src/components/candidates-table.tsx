@@ -11,6 +11,7 @@ export type CandidateColumnKey =
   | "name"
   | "email"
   | "cargos"
+  | "profesiones"
   | "disponibilidad"
   | "referido_por"
   | "propietaria"
@@ -73,6 +74,7 @@ export default function CandidatesTable({
 }: CandidatesTableProps) {
   const [availability, setAvailability] = useState("");
   const [cargo, setCargo] = useState("");
+  const [profession, setProfession] = useState("");
   const [owner, setOwner] = useState("");
   const [cv, setCv] = useState("");
 
@@ -90,6 +92,18 @@ export default function CandidatesTable({
     const names = new Set<string>();
     for (const candidate of candidates) {
       for (const name of candidate.cargos.split(", ")) {
+        if (name) names.add(name);
+      }
+    }
+    return [...names]
+      .sort((left, right) => left.localeCompare(right, "es"))
+      .map((name) => ({ value: name, label: name }));
+  }, [candidates]);
+
+  const professionOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const candidate of candidates) {
+      for (const name of (candidate.profesiones ?? "").split(", ")) {
         if (name) names.add(name);
       }
     }
@@ -117,6 +131,7 @@ export default function CandidatesTable({
       candidates.filter((candidate) => {
         if (availability && candidate.disponibilidad !== availability) return false;
         if (cargo && !candidate.cargos.split(", ").includes(cargo)) return false;
+        if (profession && !(candidate.profesiones ?? "").split(", ").includes(profession)) return false;
         if (owner) {
           if (owner === "unassigned") {
             if (candidate.propietario_psicologa_fk !== null) return false;
@@ -128,13 +143,14 @@ export default function CandidatesTable({
         if (cv === "no" && candidate.has_cv === 1) return false;
         return true;
       }),
-    [availability, candidates, cargo, cv, owner],
+    [availability, candidates, cargo, cv, owner, profession],
   );
 
-  const hasActiveFilters = Boolean(availability || cargo || owner || cv);
+  const hasActiveFilters = Boolean(availability || cargo || profession || owner || cv);
   const clearFilters = () => {
     setAvailability("");
     setCargo("");
+    setProfession("");
     setOwner("");
     setCv("");
   };
@@ -156,6 +172,14 @@ export default function CandidatesTable({
         value={cargo}
         options={cargoOptions}
         onChange={setCargo}
+      />
+      <TableFilterSelect
+        id={`${searchId}-profession`}
+        label="Filtrar por profesión CUOC"
+        allLabel="Profesión: todas"
+        value={profession}
+        options={professionOptions}
+        onChange={setProfession}
       />
       {showOwnerFilter && (
         <TableFilterSelect
@@ -206,6 +230,7 @@ export default function CandidatesTable({
           candidate.apellidos,
           candidate.email,
           candidate.cargos,
+          candidate.profesiones ?? "",
           candidate.disponibilidad ?? "",
           candidate.referido_por ?? "",
           candidate.propietario_nombre ?? "",
@@ -213,7 +238,7 @@ export default function CandidatesTable({
       searchId={searchId}
       searchPlaceholder="Buscar aspirante…"
       filters={filters}
-      resetPageKey={`${availability}|${cargo}|${owner}|${cv}`}
+      resetPageKey={`${availability}|${cargo}|${profession}|${owner}|${cv}`}
       pageSize={searchable ? PAGE_SIZE : undefined}
       emptyTitle={emptyMessage}
       emptyDescription={emptyDescription}
@@ -221,22 +246,13 @@ export default function CandidatesTable({
       noResultsTitle="No se encontraron aspirantes con esa búsqueda."
       actionsHeader="Ficha"
       renderActions={(candidate) => (
-        <>
-          <ButtonsHub
-            href={`/candidatos/${candidate.id}`}
-            variant="ghost"
-            icon="eye"
-            ariaLabel={`Ver ficha de ${candidate.nombres} ${candidate.apellidos}`}
-            title="Ver ficha"
-          />
-          <ButtonsHub
-            href={`/candidatos/${candidate.id}#invitaciones`}
-            variant="ghost"
-            icon="mail"
-            ariaLabel={`Crear enlace de invitación para ${candidate.nombres} ${candidate.apellidos}`}
-            title="Invitar"
-          />
-        </>
+        <ButtonsHub
+          href={`/candidatos/${candidate.id}`}
+          variant="ghost"
+          icon="eye"
+          ariaLabel={`Ver ficha de ${candidate.nombres} ${candidate.apellidos}`}
+          title="Ver ficha"
+        />
       )}
     />
   );

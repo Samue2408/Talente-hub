@@ -2,8 +2,10 @@ import { hashToken } from "@/lib/auth/session";
 import { candidateListScope, type AuthContext } from "@/lib/auth/auth";
 import { getDatabase } from "@/lib/db/client";
 import { candidateEmailTaken, catalogIdsExist } from "@/lib/db/candidates";
+import { resolveCuocSelections } from "@/lib/cuoc";
 
-const INVITATION_TYPE = "Actualizacion";
+const INVITATION_TYPE_UPDATE = "Actualizacion";
+const INVITATION_TYPE_REGISTER = "Invitacion";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const INVITATION_EXPIRATION_DAYS = [7, 14, 30] as const;
@@ -27,6 +29,23 @@ export type InvitationUpdateInput = {
   disponibilidad_fk: number;
   cargos: number[];
   tags: number[];
+  profesiones_cuoc?: Array<{ codigo: string; denominacion?: string | null }>;
+};
+
+export type RegistrationInvitationInput = {
+  nombres: string;
+  apellidos: string;
+  fecha_nacimiento: string;
+  telefono: string;
+  email: string;
+  nivel_academico_fk: number;
+  disponibilidad_fk: number;
+  referido_por: string | null;
+  observacion_cand: string | null;
+  notas: string | null;
+  cargos: number[];
+  tags: number[];
+  profesiones_cuoc?: Array<{ codigo: string; denominacion?: string | null }>;
 };
 
 export type InvitationFormCandidate = {
@@ -39,13 +58,34 @@ export type InvitationFormCandidate = {
   disponibilidad_fk: number;
   cargos: number[];
   tags: number[];
+  profesiones_cuoc: Array<{ codigo: string; nombre: string; denominacion: string | null }>;
+};
+
+export type RegistrationInvitationForm = {
+  kind: "register";
+  propietario_psicologa_fk: number | null;
+};
+
+export type RegistrationInvitationListItem = {
+  id: number;
+  estado: InvitationState;
+  expires_at: string;
+  used_at: string | null;
+  propietario_nombre: string | null;
 };
 
 export type InvitationLookup =
   | {
       status: "ok";
       invitationId: number;
+      tipo: "Actualizacion";
       candidate: InvitationFormCandidate;
+    }
+  | {
+      status: "ok";
+      invitationId: number;
+      tipo: "Invitacion";
+      registration: RegistrationInvitationForm;
     }
   | { status: Exclude<InvitationState, "active"> | "not_found" };
 
@@ -132,7 +172,7 @@ export async function createCandidateInvitation(
       INSERT INTO invitaciones (candidato_fk, token_hash, estado, tipo, expires_at)
       VALUES (?, ?, 'active', ?, ?)
     `)
-    .bind(candidateId, tokenHash, INVITATION_TYPE, expiresAt)
+    .bind(candidateId, tokenHash, INVITATION_TYPE_UPDATE, expiresAt)
     .run();
 
   const invitationId = result.meta.last_row_id;
@@ -144,12 +184,129 @@ export async function createCandidateInvitation(
     token,
     invitation: {
       id: invitationId,
-      tipo: INVITATION_TYPE,
+      tipo: INVITATION_TYPE_UPDATE,
       estado: "active",
       expires_at: expiresAt,
       used_at: null,
     },
   };
+}
+
+
+async function assertActivePsychologistOwner(db: D1Database, ownerId: number): Promise<boolean> {
+  const owner = await db
+    .prepare(`
+      SELECT u.id
+      FROM usuarios u
+      INNER JOIN roles r ON r.id = u.rol_fk
+      WHERE u.id = ? AND u.activo = 1 AND r.nombre = 'PSICOLOGA'
+      LIMIT 1
+    `)
+    .bind(ownerId)
+    .first<{ id: number }>();
+  return Boolean(owner);
+}
+
+export async function createRegistrationInvitation(
+  auth: AuthContext,
+  input: { expiresInDays: InvitationExpirationDays; propietario_psicologa_fk?: number | null },
+): Promise<{ token: string; invitation: CandidateInvitation & { propietario_psicologa_fk: number | null } }> {
+  const db = await getDatabase();
+  let ownerId: number | null = null;
+
+  if (auth.user.role === "PSICOLOGA") {
+    ownerId = auth.user.id;
+  } else if (auth.user.role === "SUPERADMIN") {
+    ownerId = input.propietario_psicologa_fk ?? null;
+    if (ownerId !== null) {
+      const ok = await assertActivePsychologistOwner(db, ownerId);
+      if (!ok) throw new InvitationReferenceError("La propietaria seleccionada no es una psicóloga activa");
+    }
+  } else {
+    throw new InvitationUnavailableError("unavailable");
+  }
+
+  const token = generateInvitationToken();
+  const tokenHash = await hashToken(token);
+  const expiresAt = new Date(Date.now() + input.expiresInDays * DAY_MS).toISOString();
+
+  const result = await db
+    .prepare(`
+      INSERT INTO invitaciones (
+        candidato_fk, token_hash, estado, tipo, expires_at, creado_por_usuario_fk, propietario_psicologa_fk
+      ) VALUES (NULL, ?, 'active', ?, ?, ?, ?)
+    `)
+    .bind(tokenHash, INVITATION_TYPE_REGISTER, expiresAt, auth.user.id, ownerId)
+    .run();
+
+  const invitationId = result.meta.last_row_id;
+  if (!invitationId) throw new Error("No se pudo recuperar el ID de la invitación");
+
+  return {
+    token,
+    invitation: {
+      id: invitationId,
+      tipo: INVITATION_TYPE_REGISTER,
+      estado: "active",
+      expires_at: expiresAt,
+      used_at: null,
+      propietario_psicologa_fk: ownerId,
+    },
+  };
+}
+
+export async function listRegistrationInvitations(
+  auth: AuthContext,
+): Promise<RegistrationInvitationListItem[]> {
+  const db = await getDatabase();
+  const where = auth.user.role === "SUPERADMIN"
+    ? "i.tipo = ?"
+    : "i.tipo = ? AND i.creado_por_usuario_fk = ?";
+  const params: (string | number)[] = [INVITATION_TYPE_REGISTER];
+  if (auth.user.role !== "SUPERADMIN") params.push(auth.user.id);
+
+  const result = await db
+    .prepare(`
+      SELECT
+        i.id,
+        i.estado,
+        i.expires_at,
+        i.used_at,
+        NULLIF(TRIM(COALESCE(p.nombres, '') || ' ' || COALESCE(p.apellidos, '')), '') AS propietario_nombre
+      FROM invitaciones i
+      LEFT JOIN usuarios p ON p.id = i.propietario_psicologa_fk
+      WHERE ${where}
+      ORDER BY i.id DESC
+      LIMIT 50
+    `)
+    .bind(...params)
+    .all<{ id: number; estado: string; expires_at: string; used_at: string | null; propietario_nombre: string | null }>();
+
+  return result.results.map((row) => ({
+    id: row.id,
+    estado: stateOf(row),
+    expires_at: row.expires_at,
+    used_at: row.used_at,
+    propietario_nombre: row.propietario_nombre,
+  }));
+}
+
+export async function revokeRegistrationInvitation(
+  auth: AuthContext,
+  invitationId: number,
+): Promise<boolean> {
+  const db = await getDatabase();
+  const where = auth.user.role === "SUPERADMIN"
+    ? "id = ? AND tipo = ? AND estado = 'active' AND used_at IS NULL"
+    : "id = ? AND tipo = ? AND estado = 'active' AND used_at IS NULL AND creado_por_usuario_fk = ?";
+  const params: (string | number)[] = [invitationId, INVITATION_TYPE_REGISTER];
+  if (auth.user.role !== "SUPERADMIN") params.push(auth.user.id);
+
+  const result = await db
+    .prepare(`UPDATE invitaciones SET estado = 'revoked' WHERE ${where}`)
+    .bind(...params)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
 }
 
 export async function listCandidateInvitations(
@@ -208,9 +365,11 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
     .prepare(`
       SELECT
         i.id,
+        i.tipo,
         i.estado,
         i.expires_at,
         i.used_at,
+        i.propietario_psicologa_fk,
         c.id AS candidate_id,
         c.nombres,
         c.apellidos,
@@ -219,23 +378,25 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
         c.nivel_academico_fk,
         c.disponibilidad_fk
       FROM invitaciones i
-      INNER JOIN candidatos c ON c.id = i.candidato_fk
+      LEFT JOIN candidatos c ON c.id = i.candidato_fk
       WHERE i.token_hash = ?
       LIMIT 1
     `)
     .bind(tokenHash)
     .first<{
       id: number;
+      tipo: string;
       estado: string;
       expires_at: string;
       used_at: string | null;
-      candidate_id: number;
-      nombres: string;
-      apellidos: string;
-      telefono: string;
-      email: string;
-      nivel_academico_fk: number;
-      disponibilidad_fk: number;
+      propietario_psicologa_fk: number | null;
+      candidate_id: number | null;
+      nombres: string | null;
+      apellidos: string | null;
+      telefono: string | null;
+      email: string | null;
+      nivel_academico_fk: number | null;
+      disponibilidad_fk: number | null;
     }>();
 
   if (!row) return { status: "not_found" };
@@ -243,7 +404,18 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
   const state = stateOf(row);
   if (state !== "active") return { status: state };
 
-  const [cargos, tags] = await Promise.all([
+  if (row.tipo === INVITATION_TYPE_REGISTER) {
+    return {
+      status: "ok",
+      invitationId: row.id,
+      tipo: "Invitacion",
+      registration: { kind: "register", propietario_psicologa_fk: row.propietario_psicologa_fk ?? null },
+    };
+  }
+
+  if (!row.candidate_id) return { status: "not_found" };
+
+  const [cargos, tags, profesiones] = await Promise.all([
     db
       .prepare("SELECT cargo_fk AS id FROM candidatos_cargo WHERE candidato_fk = ?")
       .bind(row.candidate_id)
@@ -252,23 +424,44 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       .prepare("SELECT tag_fk AS id FROM candidatos_tag WHERE candidato_fk = ?")
       .bind(row.candidate_id)
       .all<{ id: number }>(),
+    db
+      .prepare("SELECT codigo, nombre, denominacion FROM candidatos_cuoc WHERE candidato_fk = ? ORDER BY nombre ASC, codigo ASC")
+      .bind(row.candidate_id)
+      .all<{ codigo: string; nombre: string; denominacion: string | null }>(),
   ]);
 
   return {
     status: "ok",
     invitationId: row.id,
+    tipo: "Actualizacion",
     candidate: {
       id: row.candidate_id,
-      nombres: row.nombres,
-      apellidos: row.apellidos,
-      telefono: row.telefono,
-      email: row.email,
-      nivel_academico_fk: row.nivel_academico_fk,
-      disponibilidad_fk: row.disponibilidad_fk,
+      nombres: row.nombres ?? "",
+      apellidos: row.apellidos ?? "",
+      telefono: row.telefono ?? "",
+      email: row.email ?? "",
+      nivel_academico_fk: row.nivel_academico_fk ?? 0,
+      disponibilidad_fk: row.disponibilidad_fk ?? 0,
       cargos: cargos.results.map((item) => item.id),
       tags: tags.results.map((item) => item.id),
+      profesiones_cuoc: profesiones.results.map((p) => ({ codigo: p.codigo, nombre: p.nombre, denominacion: p.denominacion ?? null })),
     },
   };
+}
+
+async function assertInvitationCatalogs(db: D1Database, input: { nivel_academico_fk: number; disponibilidad_fk: number; cargos: number[]; tags: number[] }) {
+  const cargoIds = [...new Set(input.cargos)];
+  const tagIds = [...new Set(input.tags)];
+  const [validLevel, validAvailability, validJobs, validTags] = await Promise.all([
+    catalogIdsExist(db, "nivel_academico", [input.nivel_academico_fk]),
+    catalogIdsExist(db, "disponibilidades", [input.disponibilidad_fk]),
+    catalogIdsExist(db, "cargos", cargoIds),
+    catalogIdsExist(db, "tags", tagIds),
+  ]);
+  if (!validLevel || !validAvailability || !validJobs || !validTags) {
+    throw new InvitationReferenceError("Uno o más valores seleccionados ya no son válidos");
+  }
+  return { cargoIds, tagIds };
 }
 
 export async function completeInvitation(
@@ -281,6 +474,7 @@ export async function completeInvitation(
     .prepare(`
       SELECT
         i.id,
+        i.tipo,
         i.estado,
         i.expires_at,
         i.used_at,
@@ -294,6 +488,7 @@ export async function completeInvitation(
     .bind(tokenHash)
     .first<{
       id: number;
+      tipo: string;
       estado: string;
       expires_at: string;
       used_at: string | null;
@@ -302,22 +497,10 @@ export async function completeInvitation(
     }>();
 
   if (!row) throw new InvitationUnavailableError("not_found");
+  if (row.tipo !== INVITATION_TYPE_UPDATE) throw new InvitationUnavailableError("unavailable");
   if (stateOf(row) !== "active") throw new InvitationUnavailableError("unavailable");
 
-  const cargoIds = [...new Set(input.cargos)];
-  const tagIds = [...new Set(input.tags)];
-  const [validLevel, validAvailability, validJobs, validTags] = await Promise.all([
-    catalogIdsExist(db, "nivel_academico", [input.nivel_academico_fk]),
-    catalogIdsExist(db, "disponibilidades", [input.disponibilidad_fk]),
-    catalogIdsExist(db, "cargos", cargoIds),
-    catalogIdsExist(db, "tags", tagIds),
-  ]);
-
-  if (!validLevel || !validAvailability || !validJobs || !validTags) {
-    throw new InvitationReferenceError(
-      "Uno o más valores seleccionados ya no son válidos",
-    );
-  }
+  const { cargoIds, tagIds } = await assertInvitationCatalogs(db, input);
 
   const email = input.email.trim().toLowerCase();
   if (
@@ -347,6 +530,12 @@ export async function completeInvitation(
 
   if ((claim.meta.changes ?? 0) !== 1) {
     throw new InvitationUnavailableError("unavailable");
+  }
+
+  const profesiones = resolveCuocSelections(input.profesiones_cuoc ?? []);
+  const requestedCuoc = [...new Set((input.profesiones_cuoc ?? []).map((p) => String(p.codigo ?? "").trim()).filter(Boolean))];
+  if (requestedCuoc.length !== profesiones.length) {
+    throw new InvitationReferenceError("Una o más profesiones CUOC seleccionadas ya no son válidas");
   }
 
   const statements = [
@@ -379,12 +568,17 @@ export async function completeInvitation(
         .prepare("INSERT INTO candidatos_tag (candidato_fk, tag_fk) VALUES (?, ?)")
         .bind(row.candidate_id, tagId),
     ),
+    db.prepare("DELETE FROM candidatos_cuoc WHERE candidato_fk = ?").bind(row.candidate_id),
+    ...profesiones.map((prof) =>
+      db
+        .prepare("INSERT OR IGNORE INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion) VALUES (?, ?, ?, ?)")
+        .bind(row.candidate_id, prof.codigo, prof.nombre, prof.denominacion),
+    ),
   ];
 
   try {
     await db.batch(statements);
   } catch (error) {
-    // Si la escritura falla, se devuelve el enlace a su estado anterior.
     await db
       .prepare("UPDATE invitaciones SET estado = 'active', used_at = NULL WHERE id = ?")
       .bind(row.id)
@@ -394,4 +588,127 @@ export async function completeInvitation(
   }
 
   return { candidateId: row.candidate_id };
+}
+
+export async function completeRegistrationInvitation(
+  token: string,
+  input: RegistrationInvitationInput,
+): Promise<{ candidateId: number }> {
+  const db = await getDatabase();
+  const tokenHash = await hashToken(token);
+  const row = await db
+    .prepare(`
+      SELECT id, tipo, estado, expires_at, used_at, creado_por_usuario_fk, propietario_psicologa_fk
+      FROM invitaciones
+      WHERE token_hash = ?
+      LIMIT 1
+    `)
+    .bind(tokenHash)
+    .first<{
+      id: number;
+      tipo: string;
+      estado: string;
+      expires_at: string;
+      used_at: string | null;
+      creado_por_usuario_fk: number | null;
+      propietario_psicologa_fk: number | null;
+    }>();
+
+  if (!row) throw new InvitationUnavailableError("not_found");
+  if (row.tipo !== INVITATION_TYPE_REGISTER) throw new InvitationUnavailableError("unavailable");
+  if (stateOf(row) !== "active") throw new InvitationUnavailableError("unavailable");
+
+  const { cargoIds, tagIds } = await assertInvitationCatalogs(db, input);
+  const profesiones = resolveCuocSelections(input.profesiones_cuoc ?? []);
+  const requestedCuoc = [...new Set((input.profesiones_cuoc ?? []).map((p) => String(p.codigo ?? "").trim()).filter(Boolean))];
+  if (requestedCuoc.length !== profesiones.length) {
+    throw new InvitationReferenceError("Una o más profesiones CUOC seleccionadas ya no son válidas");
+  }
+
+  let ownerId = row.propietario_psicologa_fk ?? null;
+  if (ownerId !== null) {
+    const ok = await assertActivePsychologistOwner(db, ownerId);
+    if (!ok) {
+      ownerId = null;
+    }
+  }
+
+  const email = input.email.trim().toLowerCase();
+  if (await candidateEmailTaken(db, email, ownerId)) {
+    throw new InvitationConflictError("Ya existe un aspirante con ese correo para esta psicóloga");
+  }
+
+  const claim = await db
+    .prepare(`
+      UPDATE invitaciones
+      SET estado = 'used', used_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND estado = 'active' AND used_at IS NULL
+        AND datetime(expires_at) > datetime('now')
+    `)
+    .bind(row.id)
+    .run();
+
+  if ((claim.meta.changes ?? 0) !== 1) {
+    throw new InvitationUnavailableError("unavailable");
+  }
+
+  let candidateId: number | null = null;
+  try {
+    const insert = await db
+      .prepare(`
+        INSERT INTO candidatos (
+          nombres, apellidos, fecha_nacimiento, telefono, email,
+          nivel_academico_fk, disponibilidad_fk, referido_por,
+          observacion_cand, notas, creado_por_usuario_fk, propietario_psicologa_fk
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .bind(
+        input.nombres,
+        input.apellidos,
+        input.fecha_nacimiento,
+        input.telefono,
+        email,
+        input.nivel_academico_fk,
+        input.disponibilidad_fk,
+        input.referido_por,
+        input.observacion_cand,
+        input.notas,
+        row.creado_por_usuario_fk,
+        ownerId,
+      )
+      .run();
+
+    candidateId = Number(insert.meta.last_row_id);
+    if (!Number.isFinite(candidateId) || candidateId <= 0) {
+      throw new Error("No se pudo recuperar el ID del candidato creado");
+    }
+
+    const statements: D1PreparedStatement[] = [
+      db.prepare("UPDATE invitaciones SET candidato_fk = ? WHERE id = ?").bind(candidateId, row.id),
+      ...cargoIds.map((cargoId) =>
+        db.prepare("INSERT INTO candidatos_cargo (candidato_fk, cargo_fk) VALUES (?, ?)").bind(candidateId, cargoId),
+      ),
+      ...tagIds.map((tagId) =>
+        db.prepare("INSERT INTO candidatos_tag (candidato_fk, tag_fk) VALUES (?, ?)").bind(candidateId, tagId),
+      ),
+      ...profesiones.map((prof) =>
+        db
+          .prepare("INSERT OR IGNORE INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion) VALUES (?, ?, ?, ?)")
+          .bind(candidateId, prof.codigo, prof.nombre, prof.denominacion),
+      ),
+    ];
+
+    await db.batch(statements);
+    return { candidateId };
+  } catch (error) {
+    if (candidateId) {
+      await db.prepare("DELETE FROM candidatos WHERE id = ?").bind(candidateId).run().catch(() => undefined);
+    }
+    await db
+      .prepare("UPDATE invitaciones SET estado = 'active', used_at = NULL, candidato_fk = NULL WHERE id = ?")
+      .bind(row.id)
+      .run()
+      .catch(() => undefined);
+    throw error;
+  }
 }
