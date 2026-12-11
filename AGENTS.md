@@ -14,6 +14,16 @@ Este archivo contiene **reglas permanentes**: cómo se trabaja en este repo y qu
 - El código y las migraciones verificadas prevalecen sobre memoria o documentación desactualizada.
 - Revisa `git status` antes de tocar nada: hay trabajo sin commitear de sesiones anteriores que no es tuyo — **no lo descartes ni lo sobrescribas**.
 
+## Ramas y despliegue
+
+- **`main` es producción.** No se trabaja ni se commitea directamente en `main`.
+- Una rama por tarea, desde `main` actualizado: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
+- Commits temáticos y `push` a la rama. **El merge a `main` requiere autorización explícita**; si Cloudflare tiene Git integration activa, **hacer merge a `main` despliega**.
+- Antes de proponer el merge: `tsc --noEmit`, `npm run build` y prueba manual del flujo tocado.
+- `cmd /c npm run deploy` sigue siendo el despliegue manual y también requiere autorización. Al terminar, verifica que `main` coincida con lo desplegado.
+- Prohibido `push --force` sobre `main` y reescribir su historia.
+- `MEMORY.md` se actualiza en la misma rama.
+
 ## Memoria del proyecto
 
 - `MEMORY.md` es la memoria de continuidad: estado real, decisiones con su justificación, errores a evitar y próximos pasos.

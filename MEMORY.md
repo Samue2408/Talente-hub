@@ -22,6 +22,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 ## Decisiones vigentes
 
+- **Ramas:** `main` = producción; cada tarea en `feat/…`, `fix/…`, `docs/…` o `chore/…`; merge a `main` solo con autorización explícita (si se activa Git integration, el merge despliega). Hoy el deploy es manual (`Source: Upload`).
 - Roles, propiedad y alcance → `PROJECT_CONTEXT.md` §3–§4 y `AGENTS.md`; no reformular aquí.
 - El filtro de propiedad va **en el SQL** (`candidateListScope`), nunca en memoria.
 - Sin asignar ≠ SUPERADMIN: los candidatos sin propietaria solo los ve SUPERADMIN y no se reasignan solos.
