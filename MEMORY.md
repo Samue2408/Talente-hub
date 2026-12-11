@@ -13,10 +13,10 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
 - **Regla de correo único por propietaria** implementada con índice `0006` (aplicado en local) + validación con 409.
 - **Invitaciones de actualización**: la ficha crea enlaces de un solo uso (`/invitacion/[token]`, vigencia 7/14/30 días), el aspirante actualiza contacto, nivel, disponibilidad, cargos y tags sin iniciar sesión; se pueden revocar. Ruta pública en `middleware.ts`; token de 32 bytes hasheado en `invitaciones.token_hash`.
-- Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2** y **21/21 de invitaciones**.
-- Pendientes de código: archivo, CRUD de catálogos, dashboard avanzado.
+- **CRUD de catálogos** (solo SUPERADMIN): `/catalogos` con pestañas para niveles, disponibilidades, cargos y etiquetas; crear, renombrar y eliminar. La API vive en `/api/admin/catalogs[/[key][/[id]]]`. Un registro en uso no se puede borrar (409); los conteos de uso salen de `candidatos` y las tablas puente. Verificación local 13/13 + UI 5/5 (crear, renombrar y eliminar desde el navegador).
+- Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2**, **21/21 de invitaciones** y **13/13 de catálogos**.
+- Pendiente de código: dashboard avanzado y archivo/estados (estos últimos requieren columnas nuevas con autorización).
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
-- Sin CRUD de catálogos: hoy solo se cambian por SQL.
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
 - D1 local: 4 usuarios, 2 candidatos reales (id 1 Jefferson, propietaria 4; id 8 Ana Lucía, propietaria 9), 0 invitaciones.
 
@@ -32,6 +32,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - **Invitaciones:** tabla `invitaciones` ya existía en `0001`; no requiere migración. Token de 32 bytes, solo se guarda su SHA-256; el enlace se muestra una sola vez. Consumir el token es un `UPDATE ... WHERE estado = 'active'` y los datos se escriben en un `batch` (si falla, el enlace vuelve a `active`). El correo único por propietaria también se valida aquí.
 - No se agregan columnas (`archivado`, `contratado`) sin autorización → el dashboard solo muestra total + recientes.
 - Seed con `INSERT OR IGNORE`: idempotente y respeta el `UNIQUE(nombre)`.
+- **Catálogos:** unicidad por nombre **sin distinguir mayúsculas** validada en la app (el `UNIQUE` de SQLite sí distingue); renombrar afecta a todos los aspirantes que lo usan; borrar exige `usage = 0`.
 - **UI:** tokens y reglas en `AGENTS.md` §Arquitectura. `--brand` es fijo en ambos temas; los estados usan `-success` / `-warning` / `-danger` con fondos `-soft`.
 - **Controles:** `--control-height` (44px) y `--control-radius` son la única fuente para inputs, selects, textareas, filtros y botones; no introducir alturas ad hoc.
 - **Tablas:** filtros y paginación (10 por página) se resuelven en cliente sobre el listado ya filtrado por SQL; búsqueda y filtros reinician la página. Si el volumen crece, mover a SQL.
@@ -62,6 +63,7 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 - En dev local `object.writeHttpMetadata(headers)` de R2 falla (`Cannot stringify arbitrary non-POJOs`): usar la extensión de la clave para el `Content-Type` y `object.arrayBuffer()` para el cuerpo.
 - **OpenNext no soporta `proxy.ts` de Next 16** (lo compila como middleware Node y aborta el build): usar `src/middleware.ts`, que sí genera middleware edge.
 - Si `.open-next` queda bloqueado en Windows (EPERM al desplegar), el dev server suele tener un handle: desplegar desde un worktree con `node_modules` copiado (Turbopack rechaza un junction que sale del proyecto).
+- Si una ruta nueva responde 404 con el dev server encendido (p. ej. tras crear/renombrar archivos), el manifiesto de Turbopack quedó viejo: parar el server, borrar `.next` y reiniciar. No confundir 404 HTML con el JSON del handler.
 
 ## Despliegue (criterio)
 
@@ -75,5 +77,6 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 
 1. Entrar a producción con la cuenta copiada y crear las psicólogas reales desde Usuarios.
 2. Probar el aislamiento entre psicólogas y una invitación real con un aspirante.
-3. CRUD de catálogos (SUPERADMIN) y dashboard avanzado; archivo/estados requiere autorización.
+3. Dashboard avanzado; archivo/estados requiere autorización (columnas nuevas).
 4. Rotar `SETUP_SECRET` (se reutilizó el de desarrollo) y definir dominio propio si hace falta.
+5. Alinear `wrangler.jsonc`: el archivo local tiene `name: "talent-hub"` sin commitear, pero el Worker desplegado es `talente-hub` (decidir cuál queda).

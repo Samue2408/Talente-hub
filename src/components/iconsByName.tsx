@@ -30,6 +30,7 @@ import {
   Phone,
   StickyNote,
   Tag,
+  Trash2,
   UserRound,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
@@ -63,6 +64,7 @@ const iconMap = {
   'phone': Phone,
   'sticky-note': StickyNote,
   'tag': Tag,
+  'trash': Trash2,
   'user-round': UserRound,
 };
 
