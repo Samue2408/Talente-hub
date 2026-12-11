@@ -8,7 +8,7 @@
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "talente-hub",
+	"name": "talent-hub",
 	"main": ".open-next/worker.js",
 	"compatibility_date": "2026-08-07",
 	"compatibility_flags": [
