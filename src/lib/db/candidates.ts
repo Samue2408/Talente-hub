@@ -1,9 +1,9 @@
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
   AuthorizationError,
   candidateListScope,
   type AuthContext,
 } from "@/lib/auth/auth";
+import { getDatabase } from "@/lib/db/client";
 
 export type CandidateListItem = {
   id: number;
@@ -94,11 +94,6 @@ export class CandidateConflictError extends Error {
   }
 }
 
-async function getDatabase() {
-  const { env } = await getCloudflareContext();
-  return (env as CloudflareEnv).DB;
-}
-
 export async function getCandidateCatalogs(
   auth: AuthContext,
 ): Promise<CandidateCatalogs> {
@@ -144,7 +139,34 @@ export async function listActivePsychologists(): Promise<CandidatePsychologistOp
   return result.results;
 }
 
-async function catalogIdsExist(
+export type PublicCandidateCatalogs = Omit<CandidateCatalogs, "psicologas">;
+
+/**
+ * Catálogos necesarios para el formulario público de invitaciones.
+ * No incluye psicólogas ni ningún dato de aspirantes.
+ */
+export async function getPublicCatalogs(): Promise<PublicCandidateCatalogs> {
+  const db = await getDatabase();
+  const [levels, availabilities, jobs, tags] = await Promise.all([
+    db.prepare("SELECT id, nombre FROM nivel_academico ORDER BY nombre COLLATE NOCASE")
+      .all<CandidateCatalogItem>(),
+    db.prepare("SELECT id, nombre FROM disponibilidades ORDER BY nombre COLLATE NOCASE")
+      .all<CandidateCatalogItem>(),
+    db.prepare("SELECT id, nombre FROM cargos ORDER BY nombre COLLATE NOCASE")
+      .all<CandidateCatalogItem>(),
+    db.prepare("SELECT id, nombre FROM tags ORDER BY nombre COLLATE NOCASE")
+      .all<CandidateCatalogItem>(),
+  ]);
+
+  return {
+    nivelesAcademicos: levels.results,
+    disponibilidades: availabilities.results,
+    cargos: jobs.results,
+    tags: tags.results,
+  };
+}
+
+export async function catalogIdsExist(
   db: D1Database,
   table: "nivel_academico" | "disponibilidades" | "cargos" | "tags",
   ids: number[],
@@ -164,7 +186,7 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-async function candidateEmailTaken(
+export async function candidateEmailTaken(
   db: D1Database,
   email: string,
   ownerId: number | null,

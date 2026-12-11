@@ -1,7 +1,7 @@
 import { getAuthContext } from "@/lib/auth/auth";
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login"];
+const PUBLIC_PATHS = ["/login", "/invitacion"];
 
 function isPublicPath(path: string): boolean {
   return PUBLIC_PATHS.some(

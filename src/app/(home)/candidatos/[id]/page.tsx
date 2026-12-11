@@ -8,7 +8,9 @@ import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
 import { assertCandidateAccess, requirePageAuth } from "@/lib/auth/auth";
 import { getCandidateDetail, listActivePsychologists } from "@/lib/db/candidates";
+import { listCandidateInvitations } from "@/lib/db/invitations";
 import CandidateCvManager from "./candidate-cv-manager";
+import CandidateInvitations from "./candidate-invitations";
 import CandidateOwnerForm from "./candidate-owner-form";
 
 function formatDateOnly(value: string): string {
@@ -100,6 +102,8 @@ export default async function CandidateDetailPage({
 
   // The SQL scope already filters access; this keeps the guard explicit.
   assertCandidateAccess(auth, candidate);
+
+  const invitations = (await listCandidateInvitations(auth, candidate.id)) ?? [];
 
   const fullName = `${candidate.nombres} ${candidate.apellidos}`;
   const isSuperAdmin = auth.user.role === "SUPERADMIN";
@@ -291,6 +295,17 @@ export default async function CandidateDetailPage({
             <p className="mt-3 text-xs text-(--muted)">
               Las hojas de vida se almacenan de forma privada en Cloudflare R2.
             </p>
+          </SurfaceCard>
+
+          <SurfaceCard title="Invitaciones">
+            <p className="mb-4 text-sm text-(--muted)">
+              Comparte un enlace para que el aspirante actualice sus datos de
+              contacto y perfil. Cada enlace es de un solo uso.
+            </p>
+            <CandidateInvitations
+              candidateId={candidate.id}
+              invitations={invitations}
+            />
           </SurfaceCard>
         </div>
       </div>
