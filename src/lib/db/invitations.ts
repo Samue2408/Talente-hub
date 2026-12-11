@@ -52,6 +52,7 @@ export type InvitationFormCandidate = {
   id: number;
   nombres: string;
   apellidos: string;
+  has_cv: boolean;
   telefono: string;
   email: string;
   nivel_academico_fk: number;
@@ -375,6 +376,7 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
         c.apellidos,
         c.telefono,
         c.email,
+        c.cv_object_key,
         c.nivel_academico_fk,
         c.disponibilidad_fk
       FROM invitaciones i
@@ -395,6 +397,7 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       apellidos: string | null;
       telefono: string | null;
       email: string | null;
+      cv_object_key: string | null;
       nivel_academico_fk: number | null;
       disponibilidad_fk: number | null;
     }>();
@@ -438,6 +441,7 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       id: row.candidate_id,
       nombres: row.nombres ?? "",
       apellidos: row.apellidos ?? "",
+      has_cv: Boolean(row.cv_object_key),
       telefono: row.telefono ?? "",
       email: row.email ?? "",
       nivel_academico_fk: row.nivel_academico_fk ?? 0,
@@ -593,6 +597,7 @@ export async function completeInvitation(
 export async function completeRegistrationInvitation(
   token: string,
   input: RegistrationInvitationInput,
+  cvObjectKey: string | null = null,
 ): Promise<{ candidateId: number }> {
   const db = await getDatabase();
   const tokenHash = await hashToken(token);
@@ -659,8 +664,9 @@ export async function completeRegistrationInvitation(
         INSERT INTO candidatos (
           nombres, apellidos, fecha_nacimiento, telefono, email,
           nivel_academico_fk, disponibilidad_fk, referido_por,
-          observacion_cand, notas, creado_por_usuario_fk, propietario_psicologa_fk
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          observacion_cand, notas, creado_por_usuario_fk, propietario_psicologa_fk,
+          cv_object_key
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         input.nombres,
@@ -675,6 +681,7 @@ export async function completeRegistrationInvitation(
         input.notas,
         row.creado_por_usuario_fk,
         ownerId,
+        cvObjectKey,
       )
       .run();
 

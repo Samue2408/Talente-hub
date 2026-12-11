@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import ButtonsHub from "@/components/buttons-hub";
+
+let activeDialog: HTMLDialogElement | null = null;
 
 type ModalHubProps = {
   open: boolean;
@@ -22,13 +24,34 @@ export default function ModalHub({
 }: ModalHubProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const onCloseRef = useRef(onClose);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (!open) {
+      if (activeDialog === dialog) activeDialog = null;
+      if (dialog.open) dialog.close();
+      return;
+    }
+
+    if (activeDialog && activeDialog !== dialog && activeDialog.open) {
+      onCloseRef.current();
+      return;
+    }
+
+    if (!dialog.open) dialog.showModal();
+    activeDialog = dialog;
+
+    return () => {
+      if (activeDialog === dialog) activeDialog = null;
+      if (dialog.open) dialog.close();
+    };
   }, [open]);
 
   return (
@@ -42,9 +65,9 @@ export default function ModalHub({
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      className={`m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-hidden rounded-[var(--radius-panel)] border border-(--border) bg-(--surface) p-0 text-(--foreground) shadow-2xl backdrop:bg-(--foreground)/40 backdrop:backdrop-blur-[2px] ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}
+      className={`m-auto open:flex open:flex-col max-h-[80dvh] w-[calc(100%-1.5rem)] overflow-hidden rounded-[var(--radius-panel)] border border-(--border) bg-(--surface) p-0 text-(--foreground) shadow-2xl backdrop:bg-(--foreground)/40 backdrop:backdrop-blur-[2px] ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-(--border) px-4 py-4 sm:px-6">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-(--border) px-4 py-4 sm:px-6">
         <div className="min-w-0 space-y-1">
           <h2 id={titleId} className="text-lg font-semibold text-(--color-primary) sm:text-xl">
             {title}
@@ -53,7 +76,7 @@ export default function ModalHub({
         </div>
         <ButtonsHub variant="ghost" icon="close" ariaLabel="Cerrar" onClick={onClose} className="-mr-1 shrink-0" />
       </div>
-      <div className="max-h-[calc(90dvh-5.5rem)] overflow-y-auto p-4 sm:p-6">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
     </dialog>
   );
 }

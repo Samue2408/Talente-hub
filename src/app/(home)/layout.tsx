@@ -9,12 +9,12 @@ export default async function RootLayout({
 }>) {
 	const auth = await requirePageAuth();
 	return (
-		<div className="flex min-h-dvh w-full flex-col lg:h-dvh lg:min-h-0 lg:flex-row lg:overflow-hidden">
+		<div className="flex min-h-dvh w-full flex-col lg:flex-row">
             <Sidebar
                 isSuperAdmin={auth.user.role === "SUPERADMIN"}
                 user={auth.user}
             />
-			<div className="min-h-0 min-w-0 flex-1 lg:h-dvh lg:overflow-y-auto">
+			<div className="min-w-0 flex-1">
 				<Navbar />
             	{children}
 			</div>

@@ -28,7 +28,7 @@ export default function CheckboxesHub({
     <fieldset className="min-w-0" aria-describedby={helpText ? helpId : undefined}>
       <legend className="ui-field-label">{label}</legend>
       <div
-        className={`mt-1.5 max-h-44 overflow-y-auto rounded-[var(--control-radius)] border bg-(--surface-muted) p-1.5 ${
+        className={`mt-1.5 rounded-[var(--control-radius)] border bg-(--surface-muted) p-1.5 ${
           error ? "border-(--color-danger)" : "border-(--border)"
         }`}
       >

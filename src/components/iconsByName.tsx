@@ -18,6 +18,9 @@ import {
   Menu,
   X,
   ArrowLeft,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   CalendarDays,
@@ -32,6 +35,7 @@ import {
   Tag,
   Trash2,
   UserRound,
+  ListFilter,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -52,6 +56,10 @@ const iconMap = {
   'menu': Menu,
   'close': X,
   'arrow-left': ArrowLeft,
+  'arrow-down': ArrowDown,
+  'arrow-up': ArrowUp,
+  'arrow-up-down': ArrowUpDown,
+  'list-filter': ListFilter,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'calendar-days': CalendarDays,

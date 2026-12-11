@@ -47,7 +47,7 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --local   # solo con auto
 cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin autorización
 ```
 
-- Aplicadas en local: 0001–0006. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
+- Aplicadas en local: 0001–0008 el 2026-12-11. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
 - `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
 - **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota está limpia salvo el SUPERADMIN copiado de local (`ing.maldonadom@outlook.com`, misma contraseña); no hay aspirantes ni invitaciones.
 

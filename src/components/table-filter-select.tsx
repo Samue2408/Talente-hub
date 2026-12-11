@@ -12,6 +12,7 @@ type TableFilterSelectProps = {
   value: string;
   options: TableFilterOption[];
   onChange: (value: string) => void;
+  fullWidth?: boolean;
 };
 
 export default function TableFilterSelect({
@@ -21,9 +22,10 @@ export default function TableFilterSelect({
   value,
   options,
   onChange,
+  fullWidth = false,
 }: TableFilterSelectProps) {
   return (
-    <div className="min-w-0 w-full sm:w-auto">
+    <div className={`min-w-0 ${fullWidth ? "w-full" : "w-full sm:w-auto"}`}>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -32,7 +34,9 @@ export default function TableFilterSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={options.length === 0}
-        className="ui-field-control mt-0 w-full disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
+        className={`ui-field-control mt-0 w-full min-w-0 disabled:cursor-not-allowed disabled:opacity-55 ${
+          fullWidth ? "" : "sm:w-auto"
+        }`}
       >
         <option value="">{allLabel}</option>
         {options.map((option) => (

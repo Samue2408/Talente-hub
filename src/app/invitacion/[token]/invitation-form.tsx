@@ -36,6 +36,11 @@ export default function InvitationForm({
   const [cvMessage, setCvMessage] = useState("");
   const cvInputRef = useRef<HTMLInputElement>(null);
   const isRegister = mode === "register";
+  const cvHelpText = isRegister
+    ? "Se guardará al enviar el registro."
+    : candidate?.has_cv
+      ? "Si adjuntas otra, reemplazará la actual al guardar tus datos."
+      : "Se guardará al enviar el formulario.";
 
   function chooseCv(event: ChangeEvent<HTMLInputElement>) {
     setCvMessage("");
@@ -79,24 +84,35 @@ export default function InvitationForm({
           };
 
       // Para actualización: subir CV primero (el enlace sigue activo) y luego consumir el enlace con PATCH.
-      if (!isRegister && cvFile) {
-        const cvForm = new FormData();
-        cvForm.set("cv", cvFile);
-        const cvResponse = await fetch(`/api/invitations/${token}/cv`, {
-          method: "POST",
-          body: cvForm,
+      let response: Response;
+      if (isRegister) {
+        const registrationForm = new FormData();
+        registrationForm.set("payload", JSON.stringify(payload));
+        if (cvFile) registrationForm.set("cv", cvFile);
+        response = await fetch(`/api/invitations/${token}`, {
+          method: "PATCH",
+          body: registrationForm,
         });
-        const cvResult = (await cvResponse.json().catch(() => ({}))) as { error?: string };
-        if (!cvResponse.ok) {
-          throw new Error(cvResult.error ?? "No se pudo cargar la hoja de vida");
+      } else {
+        if (cvFile) {
+          const cvForm = new FormData();
+          cvForm.set("cv", cvFile);
+          const cvResponse = await fetch(`/api/invitations/${token}/cv`, {
+            method: "POST",
+            body: cvForm,
+          });
+          const cvResult = (await cvResponse.json().catch(() => ({}))) as { error?: string };
+          if (!cvResponse.ok) {
+            throw new Error(cvResult.error ?? "No se pudo cargar la hoja de vida");
+          }
         }
-      }
 
-      const response = await fetch(`/api/invitations/${token}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+        response = await fetch(`/api/invitations/${token}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
 
       const result = (await response.json()) as { error?: string };
       if (!response.ok) {
@@ -217,25 +233,43 @@ export default function InvitationForm({
           />
         </div>
 
-        {!isRegister && (
-          <div className="sm:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
-            <label className="block">
-              <span className="ui-field-label">Hoja de vida (opcional)</span>
-              <input
-                ref={cvInputRef}
-                type="file"
-                name="cv"
-                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={chooseCv}
-                className="ui-field-control mt-1.5"
-              />
-            </label>
-            <p className="mt-2 text-xs text-(--muted)">
-              PDF, DOC o DOCX. Máximo 10 MB. Se guardará al enviar el formulario.
+        <div className="sm:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
+          {!isRegister && candidate?.has_cv && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-(--foreground)">
+                Ya tienes una hoja de vida guardada.
+              </p>
+              <ButtonsHub
+                href={`/api/invitations/${token}/cv`}
+                download
+                variant="secondary"
+                icon="file-text"
+              >
+                Descargar actual
+              </ButtonsHub>
+            </div>
+          )}
+          {!isRegister && candidate && !candidate.has_cv && (
+            <p className="mb-3 text-sm text-(--muted)">
+              Aún no tienes una hoja de vida cargada.
             </p>
-            {cvFile && <p className="mt-2 text-xs text-(--foreground)">Archivo seleccionado: {cvFile.name}</p>}
-          </div>
-        )}
+          )}
+          <label className="block">
+            <span className="ui-field-label">Hoja de vida (opcional)</span>
+            <input
+              ref={cvInputRef}
+              type="file"
+              name="cv"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={chooseCv}
+              className="ui-field-control mt-1.5"
+            />
+          </label>
+          <p className="mt-2 text-xs text-(--muted)">
+            PDF, DOC o DOCX. Máximo 10 MB. {cvHelpText}
+          </p>
+          {cvFile && <p className="mt-2 text-xs text-(--foreground)">Archivo seleccionado: {cvFile.name}</p>}
+        </div>
       </div>
 
       <div className="flex flex-col gap-2 border-t border-(--border) pt-4 sm:flex-row sm:items-center sm:justify-between">

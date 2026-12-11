@@ -526,7 +526,10 @@ export async function clearCandidateCvKey(candidateId: number): Promise<void> {
     .run();
 }
 
-type CandidateDetailRow = Omit<CandidateDetail, "cargos" | "tags">;
+type CandidateDetailRow = Omit<
+  CandidateDetail,
+  "cargos" | "tags" | "profesiones_cuoc"
+>;
 
 export async function getCandidateDetail(
   auth: AuthContext,
@@ -576,7 +579,7 @@ export async function getCandidateDetail(
 
   if (!candidate) return null;
 
-  const [cargos, tags] = await Promise.all([
+  const [cargos, tags, profesionesCuoc] = await Promise.all([
     db
       .prepare(`
         SELECT ca.id, ca.nombre
@@ -597,12 +600,22 @@ export async function getCandidateDetail(
       `)
       .bind(candidateId)
       .all<CandidateCatalogItem>(),
+    db
+      .prepare(`
+        SELECT codigo, nombre, denominacion
+        FROM candidatos_cuoc
+        WHERE candidato_fk = ?
+        ORDER BY nombre COLLATE NOCASE, codigo
+      `)
+      .bind(candidateId)
+      .all<CandidateCuocItem>(),
   ]);
 
   return {
     ...candidate,
     cargos: cargos.results,
     tags: tags.results,
+    profesiones_cuoc: profesionesCuoc.results,
   };
 }
 

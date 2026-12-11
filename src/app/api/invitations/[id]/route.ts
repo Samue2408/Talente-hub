@@ -9,6 +9,13 @@ import {
   InvitationUnavailableError,
   revokeRegistrationInvitation,
 } from "@/lib/db/invitations";
+import {
+  CV_MAX_BYTES,
+  deleteCandidateCv,
+  resolveCvFormat,
+  storeInvitationCandidateCv,
+  type CvFormat,
+} from "@/lib/storage/cvs";
 import { invitationRegisterSchema, invitationUpdateSchema } from "@/validation/invitations";
 
 export async function DELETE(
@@ -42,16 +49,58 @@ export async function PATCH(
   }
 
   let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+  let cvFile: File | null = null;
+  let cvFormat: CvFormat | null = null;
+  if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+    }
+
+    const payload = formData.get("payload");
+    if (typeof payload !== "string") {
+      return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+    }
+    try {
+      body = JSON.parse(payload);
+    } catch {
+      return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+    }
+
+    const uploadedFile = formData.get("cv");
+    if (uploadedFile !== null && !(uploadedFile instanceof File)) {
+      return NextResponse.json({ error: "Archivo de hoja de vida inválido" }, { status: 400 });
+    }
+    if (uploadedFile instanceof File && uploadedFile.size > 0) {
+      if (uploadedFile.size > CV_MAX_BYTES) {
+        return NextResponse.json({ error: "La hoja de vida no debe superar 10 MB" }, { status: 413 });
+      }
+      cvFormat = resolveCvFormat(uploadedFile);
+      if (!cvFormat) {
+        return NextResponse.json({ error: "Solo se permiten archivos PDF, DOC o DOCX" }, { status: 400 });
+      }
+      cvFile = uploadedFile;
+    }
+  } else {
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+    }
   }
 
   const lookup = await getInvitationForm(token);
   if (lookup.status !== "ok") {
     const status = lookup.status === "not_found" ? 404 : 410;
     return NextResponse.json({ error: "El enlace de invitación ya no está disponible" }, { status });
+  }
+  if (cvFile && lookup.tipo !== "Invitacion") {
+    return NextResponse.json(
+      { error: "Este enlace no permite adjuntar una hoja de vida durante la actualización" },
+      { status: 400 },
+    );
   }
 
   try {
@@ -60,8 +109,42 @@ export async function PATCH(
       if (!parsed.success) {
         return NextResponse.json({ error: "Revisa los datos ingresados y las selecciones" }, { status: 400 });
       }
-      const result = await completeRegistrationInvitation(token, parsed.data);
-      return NextResponse.json({ success: true, candidateId: result.candidateId });
+      let cvObjectKey: string | null = null;
+      try {
+        if (cvFile && cvFormat) {
+          cvObjectKey = await storeInvitationCandidateCv(cvFile, cvFormat);
+        }
+        const result = await completeRegistrationInvitation(token, parsed.data, cvObjectKey);
+        return NextResponse.json({ success: true, candidateId: result.candidateId });
+      } catch (error) {
+        if (cvObjectKey) {
+          try {
+            await deleteCandidateCv(cvObjectKey);
+          } catch (cleanupError) {
+            console.error("No se pudo eliminar la hoja de vida temporal", cleanupError);
+          }
+        }
+        if (error instanceof InvitationUnavailableError) {
+          return NextResponse.json(
+            { error: "El enlace de invitación ya no está disponible" },
+            { status: error.reason === "not_found" ? 404 : 410 },
+          );
+        }
+        if (error instanceof InvitationConflictError) {
+          return NextResponse.json({ error: error.message }, { status: 409 });
+        }
+        if (error instanceof InvitationReferenceError) {
+          return NextResponse.json({ error: error.message }, { status: 400 });
+        }
+        return NextResponse.json(
+          {
+            error: cvFile
+              ? "No se pudo cargar la hoja de vida ni completar el registro. Inténtalo de nuevo."
+              : "No se pudieron guardar los cambios",
+          },
+          { status: 500 },
+        );
+      }
     }
 
     const parsed = invitationUpdateSchema.safeParse(body);

@@ -6,8 +6,12 @@ import {
   setCandidateCvKey,
 } from "@/lib/db/candidates";
 import {
+  contentDispositionFor,
+  cvContentTypeForExtension,
+  decodeCvFilename,
   CV_MAX_BYTES,
   deleteCandidateCv,
+  loadCandidateCv,
   resolveCvFormat,
   storeCandidateCv,
 } from "@/lib/storage/cvs";
@@ -48,6 +52,43 @@ async function resolveActiveUpdateInvitation(token: string) {
   }
 
   return { ok: true as const, row };
+}
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id: token } = await params;
+  if (!token || token.length < 32 || token.length > 128) {
+    return NextResponse.json({ error: "Enlace de invitación inválido" }, { status: 404 });
+  }
+
+  const invitation = await resolveActiveUpdateInvitation(token);
+  if (!invitation.ok) {
+    return NextResponse.json({ error: invitation.error }, { status: invitation.status });
+  }
+
+  const key = invitation.row.cv_object_key;
+  if (!key) {
+    return NextResponse.json({ error: "Hoja de vida no encontrada" }, { status: 404 });
+  }
+
+  const object = await loadCandidateCv(key);
+  if (!object) {
+    return NextResponse.json({ error: "Hoja de vida no encontrada" }, { status: 404 });
+  }
+
+  const fallbackExtension = key.split(".").pop() || "pdf";
+  const headers = new Headers();
+  headers.set("Content-Type", cvContentTypeForExtension(fallbackExtension));
+  headers.set(
+    "Content-Disposition",
+    contentDispositionFor(decodeCvFilename(object, fallbackExtension)),
+  );
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("X-Content-Type-Options", "nosniff");
+
+  return new Response(await object.arrayBuffer(), { headers });
 }
 
 export async function POST(

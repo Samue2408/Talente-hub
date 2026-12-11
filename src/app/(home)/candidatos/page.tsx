@@ -25,7 +25,9 @@ export default async function CandidatesPage() {
   ]);
   const toOptions = (items: { id: number; nombre: string }[]) =>
     items.map(({ id, nombre }) => ({ value: String(id), label: nombre }));
-  const columns = [...candidateColumns];
+  const columns = candidateColumns.filter(
+    ({ key }) => auth.user.role !== "SUPERADMIN" || key !== "referido_por",
+  );
   if (auth.user.role === "SUPERADMIN") {
     const cvIndex = columns.findIndex((c) => c.key === "hoja_de_vida");
     columns.splice(cvIndex >= 0 ? cvIndex : columns.length, 0, { key: "propietaria", label: "Propietaria" });
