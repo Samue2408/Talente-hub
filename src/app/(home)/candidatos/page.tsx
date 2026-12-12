@@ -9,7 +9,7 @@ import RegistrationInvitationDialog from "./registration-invitation-dialog";
 
 const candidateColumns: CandidateColumn[] = [
   { key: "name", label: "Aspirante" },
-  { key: "email", label: "Correo" },
+  { key: "edad", label: "Edad" },
   { key: "profesiones", label: "Profesiones (CUOC)" },
   { key: "cargos", label: "Cargos" },
   { key: "disponibilidad", label: "Disponibilidad" },

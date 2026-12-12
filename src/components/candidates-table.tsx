@@ -10,6 +10,7 @@ import type { CandidateListItem } from "@/lib/db/candidates";
 export type CandidateColumnKey =
   | "name"
   | "email"
+  | "edad"
   | "cargos"
   | "profesiones"
   | "disponibilidad"
@@ -34,12 +35,35 @@ type CandidatesTableProps = {
 
 const PAGE_SIZE = 10;
 
+function getAge(fechaNacimiento: string): number | null {
+  const birthDate = new Date(`${fechaNacimiento}T00:00:00.000Z`);
+  if (
+    Number.isNaN(birthDate.getTime()) ||
+    birthDate.toISOString().slice(0, 10) !== fechaNacimiento
+  ) {
+    return null;
+  }
+
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getUTCFullYear();
+  if (
+    today.getMonth() < birthDate.getUTCMonth() ||
+    (today.getMonth() === birthDate.getUTCMonth() &&
+      today.getDate() < birthDate.getUTCDate())
+  ) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
+
 function getSortValue(candidate: CandidateListItem, key: CandidateColumnKey): string | number | null {
   switch (key) {
     case "name":
       return `${candidate.nombres} ${candidate.apellidos}`;
     case "email":
       return candidate.email;
+    case "edad":
+      return getAge(candidate.fecha_nacimiento);
     case "cargos":
       return candidate.cargos;
     case "profesiones":
@@ -65,6 +89,12 @@ function getValue(candidate: CandidateListItem, key: CandidateColumnKey): ReactN
       );
     case "email":
       return <span className="text-(--muted)">{candidate.email}</span>;
+    case "edad": {
+      const age = getAge(candidate.fecha_nacimiento);
+      return age === null
+        ? <span className="text-(--muted)">—</span>
+        : `${age} ${age === 1 ? "año" : "años"}`;
+    }
     case "cargos":
       return candidate.cargos || <span className="text-(--muted)">—</span>;
     case "profesiones":
