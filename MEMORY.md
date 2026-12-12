@@ -7,7 +7,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Implementados y probados manualmente: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
-- Flujo principal de aspirantes: listado con **búsqueda, filtros y paginación**, alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- Flujo principal de aspirantes: listado con **búsqueda, filtros, paginación y edad calculada desde la fecha de nacimiento** (el correo permanece en la ficha), alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
 - **Asignación y transferencia** (solo SUPERADMIN): tarjeta “Asignación” en la ficha, endpoint `PATCH /api/candidates/[id]/owner`. Conserva creador y hoja de vida; bloquea el cambio con 409 si la propietaria destino ya tiene ese correo.
 - **Hojas de vida en R2**: adjuntar, reemplazar, descargar y eliminar desde la ficha (`/api/candidates/[id]/cv`). PDF/DOC/DOCX, máximo 10 MB; descarga privada validando propiedad.
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.

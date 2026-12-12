@@ -10,6 +10,7 @@ export type CandidateListItem = {
   id: number;
   nombres: string;
   apellidos: string;
+  fecha_nacimiento: string;
   email: string;
   disponibilidad: string | null;
   referido_por: string | null;
@@ -645,6 +646,7 @@ export async function listCandidates(
           c.id,
           c.nombres,
           c.apellidos,
+          c.fecha_nacimiento,
           c.email,
           d.nombre AS disponibilidad,
           c.referido_por,
