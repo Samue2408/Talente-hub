@@ -181,17 +181,26 @@ export async function createSupportTicket(
     `).bind(userId),
     db.prepare(`
       INSERT INTO notificaciones (
-        destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo
+        destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo, titulo, mensaje, enlace
       )
-      SELECT u.id, h.ticket_fk, ?, 'ticket_nuevo'
+      SELECT
+        u.id,
+        h.ticket_fk,
+        actor.id,
+        'ticket_nuevo',
+        'Nuevo ticket de soporte',
+        actor.nombres || ' ' || actor.apellidos || ': ' || t.asunto,
+        '/soporte/' || h.ticket_fk
       FROM historial_soporte h
+      INNER JOIN tickets_soporte t ON t.id = h.ticket_fk
+      INNER JOIN usuarios actor ON actor.id = h.actor_usuario_fk
       CROSS JOIN usuarios u
       INNER JOIN roles r ON r.id = u.rol_fk
       WHERE h.id = last_insert_rowid()
         AND changes() = 1
         AND r.nombre = 'SUPERADMIN'
         AND u.activo = 1
-    `).bind(userId),
+    `),
   ]);
 
   const ticketId = results[0].meta.last_row_id;
@@ -264,24 +273,41 @@ export async function addSupportMessage(
     statements.push(
       db.prepare(`
         INSERT INTO notificaciones (
-          destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo
+          destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo, titulo, mensaje, enlace
         )
-        SELECT u.id, ?, ?, 'ticket_respuesta'
-        FROM usuarios u
+        SELECT
+          u.id,
+          t.id,
+          actor.id,
+          'ticket_respuesta',
+          'Nueva respuesta en un ticket',
+          actor.nombres || ' ' || actor.apellidos || ': ' || t.asunto,
+          '/soporte/' || t.id
+        FROM tickets_soporte t
+        INNER JOIN usuarios actor ON actor.id = ?
+        CROSS JOIN usuarios u
         INNER JOIN roles r ON r.id = u.rol_fk
-        WHERE changes() = 1
+        WHERE t.id = ? AND changes() = 1
           AND r.nombre = 'SUPERADMIN'
           AND u.activo = 1
-      `).bind(ticketId, auth.user.id),
+      `).bind(auth.user.id, ticketId),
     );
   } else {
     statements.push(
       db.prepare(`
         INSERT INTO notificaciones (
-          destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo
+          destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo, titulo, mensaje, enlace
         )
-        SELECT t.creado_por_usuario_fk, t.id, ?, 'ticket_respuesta'
+        SELECT
+          t.creado_por_usuario_fk,
+          t.id,
+          actor.id,
+          'ticket_respuesta',
+          'Nueva respuesta en un ticket',
+          actor.nombres || ' ' || actor.apellidos || ': ' || t.asunto,
+          '/soporte/' || t.id
         FROM tickets_soporte t
+        INNER JOIN usuarios actor ON actor.id = ?
         WHERE t.id = ? AND changes() = 1
       `).bind(auth.user.id, ticketId),
     );
@@ -323,10 +349,19 @@ export async function setSupportTicketStatus(
     `).bind(ticketId, auth.user.id, ticket.estado, nextStatus),
     db.prepare(`
       INSERT INTO notificaciones (
-        destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo
+        destinatario_usuario_fk, ticket_fk, actor_usuario_fk, tipo, titulo, mensaje, enlace
       )
-      SELECT t.creado_por_usuario_fk, t.id, ?, 'ticket_estado'
+      SELECT
+        t.creado_por_usuario_fk,
+        t.id,
+        actor.id,
+        'ticket_estado',
+        'Actualización del estado de un ticket',
+        actor.nombres || ' ' || actor.apellidos || ' actualizó el ticket "'
+          || t.asunto || '" a ' || t.estado || '.',
+        '/soporte/' || t.id
       FROM tickets_soporte t
+      INNER JOIN usuarios actor ON actor.id = ?
       WHERE t.id = ? AND changes() = 1
     `).bind(auth.user.id, ticketId),
   ]);

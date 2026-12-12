@@ -7,6 +7,7 @@ import {
 import type { CandidateGender } from "@/lib/candidate-profile";
 import { getDatabase } from "@/lib/db/client";
 import { candidateEmailTaken, catalogIdsExist } from "@/lib/db/candidates";
+import { invitationCompletedNotificationStatement } from "@/lib/db/notification-jobs";
 import { resolveCuocSelections } from "@/lib/cuoc";
 
 const INVITATION_TYPE_UPDATE = "Actualizacion";
@@ -788,6 +789,7 @@ export async function completeInvitation(
         .prepare("INSERT OR IGNORE INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion) VALUES (?, ?, ?, ?)")
         .bind(row.candidate_id, prof.codigo, prof.nombre, prof.denominacion),
     ),
+    invitationCompletedNotificationStatement(db, row.id, row.candidate_id),
   ];
 
   try {
@@ -915,6 +917,7 @@ export async function completeRegistrationInvitation(
           .prepare("INSERT OR IGNORE INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion) VALUES (?, ?, ?, ?)")
           .bind(candidateId, prof.codigo, prof.nombre, prof.denominacion),
       ),
+      invitationCompletedNotificationStatement(db, row.id, candidateId),
     ];
 
     await db.batch(statements);

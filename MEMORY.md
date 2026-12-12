@@ -26,7 +26,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - `InputsHub` permite habilitar opcionalmente el botón de mostrar/ocultar para campos `password` con `showPasswordToggle`.
 - El sidebar conserva `--brand` en tema claro y usa `--surface` en tema oscuro.
 - Restablecimiento de contraseña por SUPERADMIN genera una clave temporal, revoca sesiones y fuerza el cambio al iniciar sesión.
-- Soporte: tickets propios para PSICOLOGA y globales para SUPERADMIN; estados `nuevo`, `en_proceso`, `esperando_psicologa`, `resuelto`, historial y notificaciones internas. La campana del navbar muestra badge al haber no leídas. Sin adjuntos ni email.
+- Soporte e invitaciones generan notificaciones internas; SUPERADMIN puede enviar avisos dirigidos. La campana abre un panel con «Todas» y «Sin leer» y `/notificaciones` conserva el historial y el formulario administrativo.
 - D1 local: 4 usuarios, 2 candidatos reales (id 1 Jefferson, propietaria 4; id 8 Ana Lucía, propietaria 9), 0 invitaciones.
 
 ## Decisiones vigentes
@@ -59,6 +59,8 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin aut
 - Aplicadas en local: 0001–0008 el 2026-12-11 y `0009_candidate_profile_fields.sql` con autorización del usuario. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban); 0009 sigue pendiente.
 - `0009_candidate_profile_fields.sql` añade género y profesión manual opcionales.
 - `0010_password_reset_support.sql` añade el cambio forzado de contraseña, tickets e historial/notificaciones; aplicada en local el 2026-12-12, pendiente remota.
+- `0011_notification_center.sql` generaliza las notificaciones y conserva el historial de soporte; pendiente de aplicación local y remota.
+- Worker separado `talente-hub-notification-expiry` revisa diariamente las invitaciones vencidas a las 08:00 Colombia (13:00 UTC); publicar con `npm run deploy:notification-expiration` solo después de autorizar/aplicar `0011`.
 - `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
 - **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota está limpia salvo el SUPERADMIN copiado de local (`ing.maldonadom@outlook.com`, misma contraseña); no hay aspirantes ni invitaciones.
 

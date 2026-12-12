@@ -36,6 +36,28 @@ export interface ManagedUser {
   rol_nombre: UserRole;
 }
 
+export interface NotificationRecipient {
+  id: number;
+  nombres: string;
+  apellidos: string;
+}
+
+export async function listActivePsychologistRecipients(): Promise<NotificationRecipient[]> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const result = await env.DB
+    .prepare(`
+      SELECT u.id, u.nombres, u.apellidos
+      FROM usuarios u
+      INNER JOIN roles r ON r.id = u.rol_fk
+      WHERE u.activo = 1 AND r.nombre = 'PSICOLOGA'
+      ORDER BY u.nombres COLLATE NOCASE, u.apellidos COLLATE NOCASE
+    `)
+    .all<NotificationRecipient>();
+
+  return result.results;
+}
+
 export async function listManagedUsers(): Promise<ManagedUser[]> {
   const { env: cloudflareEnv } = await getCloudflareContext();
   const env = cloudflareEnv as CloudflareEnv;
