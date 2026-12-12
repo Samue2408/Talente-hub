@@ -25,7 +25,7 @@ export default function Navbar() {
   return (
     <nav
       aria-label="Controles de cuenta"
-      className="sticky top-16 z-20 flex h-14 items-center justify-end gap-1.5 border-b border-(--border) bg-(--surface) px-4 sm:px-6 lg:top-0 lg:px-8"
+      className="sticky top-16 z-20 flex h-16 items-center justify-end gap-1.5 border-b border-(--border) bg-(--surface) px-4 sm:px-6 lg:top-0 lg:px-8"
     >
       <ButtonsHub
         variant="secondary"
@@ -34,7 +34,7 @@ export default function Navbar() {
         ariaLabel={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
       />
       <ButtonsHub
-        variant="ghost"
+        variant="danger"
         icon="log-out"
         onClick={handleLogout}
         ariaLabel="Cerrar sesión"

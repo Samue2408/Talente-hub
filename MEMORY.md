@@ -24,6 +24,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
 - `InputsHub` permite habilitar opcionalmente el botón de mostrar/ocultar para campos `password` con `showPasswordToggle`.
+- El sidebar conserva `--brand` en tema claro y usa `--surface` en tema oscuro.
 - D1 local: 4 usuarios, 2 candidatos reales (id 1 Jefferson, propietaria 4; id 8 Ana Lucía, propietaria 9), 0 invitaciones.
 
 ## Decisiones vigentes
