@@ -31,7 +31,6 @@ export interface ManagedUser {
   apellidos: string;
   email: string;
   activo: number;
-  password_reset_required: number;
   created_at: string;
   rol_nombre: UserRole;
 }
@@ -65,7 +64,6 @@ export async function listManagedUsers(): Promise<ManagedUser[]> {
     .prepare(
       `
       SELECT u.id, u.nombres, u.apellidos, u.email, u.activo,
-        u.password_reset_required,
         u.created_at, r.nombre AS rol_nombre
       FROM usuarios u
       INNER JOIN roles r ON r.id = u.rol_fk

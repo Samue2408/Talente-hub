@@ -18,7 +18,6 @@ type ManagedUser = {
   apellidos: string;
   email: string;
   activo: number;
-  password_reset_required: number;
   created_at: string;
   rol_nombre: "SUPERADMIN" | "PSICOLOGA";
 };
@@ -187,21 +186,29 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
     {
       id: "name",
       header: "Nombre",
+      className: "w-[16%]",
       render: (user) => (
         <span className="font-medium">
           {user.nombres} {user.apellidos}{user.id === currentUserId ? " (tú)" : ""}
         </span>
       ),
     },
-    { id: "email", header: "Correo", render: (user) => user.email },
+    {
+      id: "email",
+      header: "Correo",
+      className: "w-[35%] break-words",
+      render: (user) => <span className="text-[0.8125rem]">{user.email}</span>,
+    },
     {
       id: "role",
       header: "Rol",
+      className: "w-[13%]",
       render: (user) => user.rol_nombre === "SUPERADMIN" ? "Superadmin" : "Psicóloga",
     },
     {
       id: "status",
       header: "Estado",
+      className: "w-[12%]",
       render: (user) => (
         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${user.activo === 1
           ? "bg-(--color-success-soft) text-(--color-success) ring-(--color-success-border)"
@@ -209,16 +216,6 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           {user.activo === 1 ? "Activa" : "Inactiva"}
         </span>
       ),
-    },
-    {
-      id: "password",
-      header: "Contraseña",
-      render: (user) =>
-        user.rol_nombre === "PSICOLOGA" && user.password_reset_required === 1 ? (
-          <span className="text-xs font-medium text-(--color-warning)">Cambio requerido</span>
-        ) : (
-          <span className="text-xs text-(--muted)">Al día</span>
-        ),
     },
   ];
 
@@ -308,6 +305,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           getSearchText={(user) => `${user.nombres} ${user.apellidos} ${user.email} ${user.rol_nombre}`}
           searchId="users-table-search"
           searchPlaceholder="Buscar cuenta…"
+          fixedLayout
           filters={filters}
           toolbarActions={filterToggle}
           resetPageKey={`${roleFilter}|${statusFilter}`}
@@ -324,9 +322,10 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
                   <ButtonsHub
                     variant="secondary"
                     disabled={resetPendingUserId === user.id}
+                    ariaLabel={`Restablecer contraseña de ${user.nombres} ${user.apellidos}`}
                     onClick={() => void resetPassword(user)}
                   >
-                    {resetPendingUserId === user.id ? "Restableciendo…" : "Restablecer contraseña"}
+                    {resetPendingUserId === user.id ? "Restableciendo…" : "Restablecer"}
                   </ButtonsHub>
                 )}
                 {isCurrentUser && user.activo === 1 ? (

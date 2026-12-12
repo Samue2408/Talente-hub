@@ -23,6 +23,7 @@ type DataTableProps<Row> = {
   searchId?: string;
   searchPlaceholder?: string;
   filters?: ReactNode;
+  fixedLayout?: boolean;
   /**
    * Changes whenever the filters applied outside the table change. The table
    * returns to the first page when this value changes.
@@ -54,6 +55,7 @@ export default function DataTable<Row>({
   searchId = "data-table-search",
   searchPlaceholder = "Buscar...",
   filters,
+  fixedLayout = false,
   resetPageKey,
   pageSize,
   toolbarActions,
@@ -202,7 +204,7 @@ export default function DataTable<Row>({
         ) : (
           <>
             <div className="hidden overflow-x-auto sm:block">
-              <table className={tableClassName}>
+              <table className={`${tableClassName} ${fixedLayout ? "table-fixed" : ""}`}>
                 <thead>
                   <tr>
                     {columns.map((column) => (

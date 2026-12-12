@@ -25,6 +25,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
 - `InputsHub` permite habilitar opcionalmente el botón de mostrar/ocultar para campos `password` con `showPasswordToggle`.
 - El sidebar conserva `--brand` en tema claro y usa `--surface` en tema oscuro.
+- La tabla de usuarios ya no muestra la columna «Contraseña»; el correo y las acciones se acomodan en escritorio, y la vista móvil conserva las tarjetas.
 - Restablecimiento de contraseña por SUPERADMIN genera una clave temporal, revoca sesiones y fuerza el cambio al iniciar sesión.
 - Soporte e invitaciones generan notificaciones internas; SUPERADMIN puede enviar avisos dirigidos. La campana abre un panel con «Todas» y «Sin leer» y `/notificaciones` conserva el historial y el formulario administrativo.
 - D1 local: 4 usuarios, 2 candidatos reales (id 1 Jefferson, propietaria 4; id 8 Ana Lucía, propietaria 9), 2 invitaciones (id 11 usada, id 12 activa).
