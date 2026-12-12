@@ -2,6 +2,7 @@ import CandidatesTable, { type CandidateColumn } from "@/components/candidates-t
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
+import TableRefreshButton from "@/components/table-refresh-button";
 import { requirePageAuth } from "@/lib/auth/auth";
 import { getCandidateCatalogs, listCandidates } from "@/lib/db/candidates";
 import CandidateCreateDialog from "./candidate-create-dialog";
@@ -71,6 +72,7 @@ export default async function CandidatesPage() {
             ? "1 perfil visible para tu cuenta."
             : `${candidates.length} perfiles visibles para tu cuenta.`
         }
+        action={<TableRefreshButton />}
         padded={false}
       >
         <CandidatesTable

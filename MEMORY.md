@@ -35,7 +35,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - **Catálogos:** unicidad por nombre **sin distinguir mayúsculas** validada en la app (el `UNIQUE` de SQLite sí distingue); renombrar afecta a todos los aspirantes que lo usan; borrar exige `usage = 0`.
 - **UI:** tokens y reglas en `AGENTS.md` §Arquitectura. `--brand` es fijo en ambos temas; los estados usan `-success` / `-warning` / `-danger` con fondos `-soft`.
 - **Controles:** `--control-height` (44px) y `--control-radius` son la única fuente para inputs, selects, textareas, filtros y botones; no introducir alturas ad hoc.
-- **Tablas:** filtros y paginación (10 por página) se resuelven en cliente sobre el listado ya filtrado por SQL; búsqueda y filtros reinician la página. Cada tabla permite actualizar sus datos sin recargar la página completa. Si el volumen crece, mover a SQL.
+- **Tablas:** filtros y paginación (10 por página) se resuelven en cliente sobre el listado ya filtrado por SQL; búsqueda y filtros reinician la página. El botón «Actualizar» vive en el encabezado de cada `SurfaceCard` y refresca los datos sin recargar toda la página. Si el volumen crece, mover a SQL.
 - Errores siempre en rojo (`--color-danger`); el verde nunca lleva texto blanco.
 - Pendientes: unificar "candidato" (BD/rutas) vs "aspirante" (UI).
 

@@ -9,6 +9,7 @@ import ModalHub from "@/components/modal-hub";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
+import TableRefreshButton from "@/components/table-refresh-button";
 import type {
   CatalogData,
   CatalogItem,
@@ -225,9 +226,12 @@ export default function CatalogsAdmin() {
               : `${items.length} ${items.length === 1 ? "registro" : "registros"}`
           }
           action={
-            <ButtonsHub variant="primary" icon="tag" onClick={openCreate}>
-              Añadir {activeTab.singular}
-            </ButtonsHub>
+            <div className="flex flex-wrap items-center gap-2">
+              <TableRefreshButton onRefresh={loadCatalogs} disabled={loading} />
+              <ButtonsHub variant="primary" icon="tag" onClick={openCreate}>
+                Añadir {activeTab.singular}
+              </ButtonsHub>
+            </div>
           }
           padded={false}
         >
@@ -239,7 +243,6 @@ export default function CatalogsAdmin() {
             getSearchText={(item) => item.nombre}
             searchId={`catalog-search-${activeKey}`}
             searchPlaceholder={`Buscar ${activeTab.singular}…`}
-            onRefresh={loadCatalogs}
             pageSize={12}
             loading={loading}
             error={listError || undefined}

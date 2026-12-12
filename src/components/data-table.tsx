@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type Key, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState, type Key, type ReactNode } from "react";
 import ButtonsHub from "@/components/buttons-hub";
 import FilterBar from "@/components/filter-bar";
 import IconsByName from "@/components/iconsByName";
@@ -31,7 +30,6 @@ type DataTableProps<Row> = {
   resetPageKey?: string;
   pageSize?: number;
   toolbarActions?: ReactNode;
-  onRefresh?: () => void | Promise<void>;
   actionsHeader?: ReactNode;
   renderActions?: (row: Row) => ReactNode;
   loading?: boolean;
@@ -59,7 +57,6 @@ export default function DataTable<Row>({
   resetPageKey,
   pageSize,
   toolbarActions,
-  onRefresh,
   actionsHeader = "Acciones",
   renderActions,
   loading = false,
@@ -76,9 +73,6 @@ export default function DataTable<Row>({
     columnId: string;
     direction: "asc" | "desc";
   } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   // React's recommended pattern for resetting derived state when props change.
   if (resetPageKey !== lastResetKey) {
@@ -154,38 +148,6 @@ export default function DataTable<Row>({
     );
   };
 
-  const refreshTable = () => {
-    if (onRefresh) {
-      void (async () => {
-        setRefreshing(true);
-        try {
-          await onRefresh();
-        } finally {
-          setRefreshing(false);
-        }
-      })();
-      return;
-    }
-
-    startTransition(() => router.refresh());
-  };
-
-  const tableActions = (
-    <>
-      {toolbarActions}
-      <ButtonsHub
-        variant="secondary"
-        icon="refresh-cw"
-        onClick={refreshTable}
-        disabled={loading || refreshing || isPending}
-        ariaLabel={refreshing || isPending ? "Actualizando tabla" : "Actualizar tabla"}
-        title={refreshing || isPending ? "Actualizando…" : "Actualizar"}
-      >
-        {refreshing || isPending ? "Actualizando…" : "Actualizar"}
-      </ButtonsHub>
-    </>
-  );
-
   const isPaginated = typeof pageSize === "number" && pageSize > 0;
   const pageCount = isPaginated ? Math.max(1, Math.ceil(sortedRows.length / pageSize)) : 1;
   // `page` is clamped so a filter that shrinks the result set never leaves us empty.
@@ -217,7 +179,7 @@ export default function DataTable<Row>({
           }
           searchPlaceholder={searchPlaceholder}
           filters={filters}
-          actions={tableActions}
+          actions={toolbarActions}
         />
       </div>
 

@@ -22,7 +22,7 @@ export default function SurfaceCard({
   return (
     <section className={`ui-panel ${className}`}>
       {(title || description || action) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-(--border) px-4 py-4 sm:px-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-4 py-4 sm:px-5">
           <div className="min-w-0 space-y-1">
             {title && <h2 className="text-base font-semibold text-(--color-primary) sm:text-lg">{title}</h2>}
             {description && <p className="text-sm text-(--muted)">{description}</p>}
