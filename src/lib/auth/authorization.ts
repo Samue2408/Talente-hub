@@ -35,6 +35,10 @@ export type AuthFailure = {
   response: NextResponse;
 };
 
+type AuthOptions = {
+  allowPasswordReset?: boolean;
+};
+
 function jsonError(status: 401 | 403 | 404, error: string): NextResponse {
   return NextResponse.json({ success: false, error }, { status });
 }
@@ -43,13 +47,22 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   return getCurrentSession();
 }
 
-export async function requireAuth(): Promise<AuthSuccess | AuthFailure> {
+export async function requireAuth(
+  options: AuthOptions = {},
+): Promise<AuthSuccess | AuthFailure> {
   const auth = await getAuthContext();
 
   if (!auth) {
     return {
       ok: false,
       response: jsonError(401, "No autenticado"),
+    };
+  }
+
+  if (auth.user.passwordResetRequired && !options.allowPasswordReset) {
+    return {
+      ok: false,
+      response: jsonError(403, "Debes cambiar tu contraseña antes de continuar"),
     };
   }
 
@@ -78,6 +91,20 @@ export async function requireRole(
 }
 
 export async function requirePageAuth(): Promise<AuthContext> {
+  const auth = await getAuthContext();
+
+  if (!auth) {
+    redirect("/login");
+  }
+
+  if (auth.user.passwordResetRequired) {
+    redirect("/cambiar-contrasena");
+  }
+
+  return auth;
+}
+
+export async function requirePasswordResetPageAuth(): Promise<AuthContext> {
   const auth = await getAuthContext();
 
   if (!auth) {

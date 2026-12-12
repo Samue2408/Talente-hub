@@ -8,6 +8,7 @@ export {
   isPsychologistOwnerRole,
   requireAuth,
   requirePageAuth,
+  requirePasswordResetPageAuth,
   requireRole,
 } from "./authorization";
 

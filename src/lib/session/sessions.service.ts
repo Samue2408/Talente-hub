@@ -20,6 +20,7 @@ export interface Session {
   apellidos: string;
   email: string;
   activo: number;
+  password_reset_required: number;
   rol_fk: number;
   rol_nombre: string;
 }
@@ -59,6 +60,7 @@ export async function verifySession(token: string): Promise<Session | null> {
         u.apellidos,
         u.email,
         u.activo,
+        u.password_reset_required,
         u.rol_fk,
         r.nombre AS rol_nombre
 

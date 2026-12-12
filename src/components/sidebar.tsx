@@ -18,6 +18,16 @@ const items = [
     icon: "book-user",
     link: "/candidatos",
   },
+  {
+    name: "Soporte",
+    icon: "life-buoy",
+    link: "/soporte",
+  },
+  {
+    name: "Notificaciones",
+    icon: "bell",
+    link: "/notificaciones",
+  },
 ];
 
 type SidebarProps = {

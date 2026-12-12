@@ -38,6 +38,8 @@ import {
   UserRound,
   ListFilter,
   RefreshCw,
+  Bell,
+  LifeBuoy,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -63,6 +65,8 @@ const iconMap = {
   'arrow-up-down': ArrowUpDown,
   'list-filter': ListFilter,
   'refresh-cw': RefreshCw,
+  'bell': Bell,
+  'life-buoy': LifeBuoy,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'calendar-days': CalendarDays,

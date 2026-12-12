@@ -37,6 +37,17 @@ npm run deploy
 # or similar package manager command
 ```
 
+Invitation-expiration notifications run in a separate scheduled Worker. After
+the notification migration has been authorized and applied, deploy that Worker
+separately:
+
+```bash
+cmd /c npm run deploy:notification-expiration
+```
+
+Its Cron Trigger runs daily at 08:00 Colombia time (13:00 UTC). Deploying the
+Next.js application does not deploy this scheduled Worker.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

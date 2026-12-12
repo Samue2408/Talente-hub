@@ -29,6 +29,13 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [pendingUserId, setPendingUserId] = useState<number | null>(null);
+  const [resetPendingUserId, setResetPendingUserId] = useState<number | null>(null);
+  const [resetCredentials, setResetCredentials] = useState<{
+    name: string;
+    password: string;
+  } | null>(null);
+  const [copiedTemporaryPassword, setCopiedTemporaryPassword] = useState(false);
+  const [copyPasswordError, setCopyPasswordError] = useState("");
   const [listError, setListError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
@@ -109,6 +116,55 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
     }
   }
 
+  async function resetPassword(user: ManagedUser) {
+    if (!window.confirm(`Se cerrarán todas las sesiones de ${user.nombres} ${user.apellidos}. ¿Continuar?`)) {
+      return;
+    }
+
+    setResetPendingUserId(user.id);
+    setActionError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/admin/users/${user.id}/password-reset`, {
+        method: "POST",
+      });
+      const data = (await response.json()) as { temporaryPassword?: string } & ApiError;
+      if (!response.ok || !data.temporaryPassword) {
+        throw new Error(data.error ?? "No se pudo restablecer la contraseña");
+      }
+
+      setResetCredentials({
+        name: `${user.nombres} ${user.apellidos}`,
+        password: data.temporaryPassword,
+      });
+      setCopiedTemporaryPassword(false);
+      setCopyPasswordError("");
+      setNotice("Se generó una contraseña temporal. Compártela por un canal seguro.");
+      await loadUsers();
+    } catch (resetError) {
+      setActionError(resetError instanceof Error ? resetError.message : "Error inesperado");
+    } finally {
+      setResetPendingUserId(null);
+    }
+  }
+
+  function closeResetCredentials() {
+    setResetCredentials(null);
+    setCopiedTemporaryPassword(false);
+    setCopyPasswordError("");
+  }
+
+  async function copyTemporaryPassword() {
+    if (!resetCredentials) return;
+    try {
+      await navigator.clipboard.writeText(resetCredentials.password);
+      setCopiedTemporaryPassword(true);
+      setCopyPasswordError("");
+    } catch {
+      setCopyPasswordError("No se pudo copiar. Selecciona la contraseña y cópiala manualmente.");
+    }
+  }
+
   const filteredUsers = useMemo(
     () =>
       users.filter((user) => {
@@ -130,21 +186,29 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
     {
       id: "name",
       header: "Nombre",
+      className: "w-[16%]",
       render: (user) => (
         <span className="font-medium">
           {user.nombres} {user.apellidos}{user.id === currentUserId ? " (tú)" : ""}
         </span>
       ),
     },
-    { id: "email", header: "Correo", render: (user) => user.email },
+    {
+      id: "email",
+      header: "Correo",
+      className: "w-[35%] break-words",
+      render: (user) => <span className="text-[0.8125rem]">{user.email}</span>,
+    },
     {
       id: "role",
       header: "Rol",
+      className: "w-[13%]",
       render: (user) => user.rol_nombre === "SUPERADMIN" ? "Superadmin" : "Psicóloga",
     },
     {
       id: "status",
       header: "Estado",
+      className: "w-[12%]",
       render: (user) => (
         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${user.activo === 1
           ? "bg-(--color-success-soft) text-(--color-success) ring-(--color-success-border)"
@@ -241,6 +305,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           getSearchText={(user) => `${user.nombres} ${user.apellidos} ${user.email} ${user.rol_nombre}`}
           searchId="users-table-search"
           searchPlaceholder="Buscar cuenta…"
+          fixedLayout
           filters={filters}
           toolbarActions={filterToggle}
           resetPageKey={`${roleFilter}|${statusFilter}`}
@@ -251,16 +316,30 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           emptyDescription="Las cuentas creadas aparecerán aquí."
           renderActions={(user) => {
             const isCurrentUser = user.id === currentUserId;
-            return isCurrentUser && user.activo === 1 ? (
-              <span className="text-xs text-(--muted)">Tu cuenta</span>
-            ) : (
-              <ButtonsHub
-                variant={user.activo === 1 ? "danger" : "success"}
-                disabled={pendingUserId === user.id}
-                onClick={() => void changeStatus(user)}
-              >
-                {pendingUserId === user.id ? "Guardando…" : user.activo === 1 ? "Desactivar" : "Activar"}
-              </ButtonsHub>
+            return (
+              <div className="flex flex-wrap justify-end gap-2">
+                {user.rol_nombre === "PSICOLOGA" && (
+                  <ButtonsHub
+                    variant="secondary"
+                    disabled={resetPendingUserId === user.id}
+                    ariaLabel={`Restablecer contraseña de ${user.nombres} ${user.apellidos}`}
+                    onClick={() => void resetPassword(user)}
+                  >
+                    {resetPendingUserId === user.id ? "Restableciendo…" : "Restablecer"}
+                  </ButtonsHub>
+                )}
+                {isCurrentUser && user.activo === 1 ? (
+                  <span className="self-center text-xs text-(--muted)">Tu cuenta</span>
+                ) : (
+                  <ButtonsHub
+                    variant={user.activo === 1 ? "danger" : "success"}
+                    disabled={pendingUserId === user.id}
+                    onClick={() => void changeStatus(user)}
+                  >
+                    {pendingUserId === user.id ? "Guardando…" : user.activo === 1 ? "Desactivar" : "Activar"}
+                  </ButtonsHub>
+                )}
+              </div>
             );
           }}
         />
@@ -287,6 +366,33 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
             </ButtonsHub>
           </div>
         </form>
+      </ModalHub>
+
+      <ModalHub
+        open={resetCredentials !== null}
+        onClose={closeResetCredentials}
+        title="Contraseña temporal"
+        description="Se mostrará solo esta vez. La psicóloga deberá cambiarla al iniciar sesión."
+      >
+        {resetCredentials && (
+          <div className="space-y-4">
+            <p className="text-sm text-(--foreground)">
+              Nueva contraseña temporal para <strong>{resetCredentials.name}</strong>:
+            </p>
+            <code className="block select-all break-all rounded-lg border border-(--border) bg-(--surface-muted) p-3 font-mono text-sm">
+              {resetCredentials.password}
+            </code>
+            {copyPasswordError && <FeedbackBanner tone="error">{copyPasswordError}</FeedbackBanner>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <ButtonsHub variant="secondary" onClick={() => void copyTemporaryPassword()}>
+                {copiedTemporaryPassword ? "Copiada" : "Copiar contraseña"}
+              </ButtonsHub>
+              <ButtonsHub variant="primary" onClick={closeResetCredentials}>
+                Listo
+              </ButtonsHub>
+            </div>
+          </div>
+        )}
       </ModalHub>
     </PageContainer>
   );

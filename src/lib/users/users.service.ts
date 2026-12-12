@@ -12,6 +12,7 @@ export interface User {
   password_hash: string;
   rol_fk: number;
   activo: number;
+  password_reset_required: number;
   created_at: string;
   updated_at: string;
 }
@@ -32,6 +33,28 @@ export interface ManagedUser {
   activo: number;
   created_at: string;
   rol_nombre: UserRole;
+}
+
+export interface NotificationRecipient {
+  id: number;
+  nombres: string;
+  apellidos: string;
+}
+
+export async function listActivePsychologistRecipients(): Promise<NotificationRecipient[]> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const result = await env.DB
+    .prepare(`
+      SELECT u.id, u.nombres, u.apellidos
+      FROM usuarios u
+      INNER JOIN roles r ON r.id = u.rol_fk
+      WHERE u.activo = 1 AND r.nombre = 'PSICOLOGA'
+      ORDER BY u.nombres COLLATE NOCASE, u.apellidos COLLATE NOCASE
+    `)
+    .all<NotificationRecipient>();
+
+  return result.results;
 }
 
 export async function listManagedUsers(): Promise<ManagedUser[]> {
@@ -68,6 +91,7 @@ export async function getUserByEmail(
         u.password_hash,
         u.rol_fk,
         u.activo,
+        u.password_reset_required,
         u.created_at,
         u.updated_at
       FROM usuarios u
@@ -97,6 +121,7 @@ export async function getUserById(
         u.password_hash,
         u.rol_fk,
         u.activo,
+        u.password_reset_required,
         u.created_at,
         u.updated_at
       FROM usuarios u
@@ -187,6 +212,74 @@ export async function setUserActive(
   }
 
   const [updateResult] = await env.DB.batch(statements);
+  return (updateResult.meta.changes ?? 0) > 0;
+}
+
+export async function resetPsychologistPassword(
+  userId: number,
+  passwordHash: string,
+): Promise<boolean> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const [updateResult] = await env.DB.batch([
+    env.DB.prepare(
+      `
+      UPDATE usuarios
+      SET password_hash = ?,
+        password_reset_required = 1,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND rol_fk = (SELECT id FROM roles WHERE nombre = 'PSICOLOGA')
+    `,
+    ).bind(passwordHash, userId),
+    env.DB.prepare(
+      `
+      UPDATE sesiones
+      SET revoked_at = CURRENT_TIMESTAMP
+      WHERE usuario_fk = ?
+        AND revoked_at IS NULL
+        AND EXISTS (
+          SELECT 1
+          FROM usuarios u
+          INNER JOIN roles r ON r.id = u.rol_fk
+          WHERE u.id = sesiones.usuario_fk
+            AND r.nombre = 'PSICOLOGA'
+        )
+    `,
+    ).bind(userId),
+  ]);
+
+  return (updateResult.meta.changes ?? 0) > 0;
+}
+
+export async function completeForcedPasswordReset(
+  userId: number,
+  currentSessionId: number,
+  passwordHash: string,
+): Promise<boolean> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const [updateResult] = await env.DB.batch([
+    env.DB.prepare(
+      `
+      UPDATE usuarios
+      SET password_hash = ?,
+        password_reset_required = 0,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND password_reset_required = 1
+    `,
+    ).bind(passwordHash, userId),
+    env.DB.prepare(
+      `
+      UPDATE sesiones
+      SET revoked_at = CURRENT_TIMESTAMP
+      WHERE usuario_fk = ?
+        AND id != ?
+        AND revoked_at IS NULL
+    `,
+    ).bind(userId, currentSessionId),
+  ]);
+
   return (updateResult.meta.changes ?? 0) > 0;
 }
 
