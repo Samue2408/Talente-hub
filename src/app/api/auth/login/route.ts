@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       {
         success: true,
         message: "Inicio de sesión correcto",
+        redirectTo: result.passwordResetRequired ? "/cambiar-contrasena" : "/dashboard",
       },
       { status: 200 },
     );

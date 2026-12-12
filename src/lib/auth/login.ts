@@ -17,6 +17,7 @@ export type LoginSuccess = {
   ok: true;
   token: string;
   expiresAt: string;
+  passwordResetRequired: boolean;
 };
 
 export type LoginFailure = {
@@ -61,6 +62,7 @@ export async function loginWithCredentials(
     ok: true,
     token: session.token,
     expiresAt: session.expiresAt,
+    passwordResetRequired: user.password_reset_required === 1,
   };
 }
 

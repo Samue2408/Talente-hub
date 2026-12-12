@@ -2,6 +2,16 @@ const ITERATIONS = 100_000
 const SALT_LENGTH = 16
 const KEY_LENGTH = 32
 
+export function generateTemporaryPassword(): string {
+  const bytes = new Uint8Array(24)
+  crypto.getRandomValues(bytes)
+
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+}
+
 function bytesToBase64(bytes: Uint8Array<ArrayBuffer>): string {
   return btoa(String.fromCharCode(...bytes))
 }

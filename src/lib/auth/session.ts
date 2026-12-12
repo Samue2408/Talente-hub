@@ -13,6 +13,7 @@ export type AuthenticatedUser = {
   apellidos: string;
   email: string;
   role: UserRole;
+  passwordResetRequired: boolean;
 };
 
 export type AuthContext = {
@@ -129,6 +130,7 @@ export async function getCurrentSession(): Promise<AuthContext | null> {
       apellidos: session.apellidos,
       email: session.email,
       role: session.rol_nombre,
+      passwordResetRequired: session.password_reset_required === 1,
     },
   };
 }

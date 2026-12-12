@@ -9,7 +9,7 @@ import { revokeSession } from "@/lib/session/sessions.service";
 import { requireAuth } from "@/lib/auth/auth";
 
 export async function POST() {
-  const auth = await requireAuth();
+  const auth = await requireAuth({ allowPasswordReset: true });
 
   if (!auth.ok) {
     return auth.response;

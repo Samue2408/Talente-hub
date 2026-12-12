@@ -32,6 +32,7 @@ export async function loginUserAction(
     };
   }
 
+  let redirectPath = "/dashboard";
   try {
     const headerList = await headers();
     const result = await loginWithCredentials(
@@ -54,6 +55,9 @@ export async function loginUserAction(
     }
 
     await setSessionCookie(result.token, result.expiresAt);
+    if (result.passwordResetRequired) {
+      redirectPath = "/cambiar-contrasena";
+    }
   } catch {
     return {
       ...prevState,
@@ -67,5 +71,5 @@ export async function loginUserAction(
     };
   }
 
-  redirect("/dashboard");
+  redirect(redirectPath);
 }
