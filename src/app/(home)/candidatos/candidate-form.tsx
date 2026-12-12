@@ -9,6 +9,7 @@ import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
 import TextareasHub from "@/components/textareas-hub";
+import { CANDIDATE_GENDER_OPTIONS } from "@/lib/candidate-profile";
 import type { CandidateDetail } from "@/lib/db/candidates";
 
 type CandidateFormProps = {
@@ -72,6 +73,8 @@ export default function CandidateForm({
           nombres: String(formData.get("nombres") ?? ""),
           apellidos: String(formData.get("apellidos") ?? ""),
           fecha_nacimiento: String(formData.get("fecha_nacimiento") ?? ""),
+          genero: String(formData.get("genero") ?? "") || null,
+          profesion_manual: String(formData.get("profesion_manual") ?? "") || null,
           telefono: String(formData.get("telefono") ?? ""),
           email: String(formData.get("email") ?? ""),
           nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
@@ -167,6 +170,15 @@ export default function CandidateForm({
           required
           defaultValue={candidate?.fecha_nacimiento}
         />
+        <SelectsHub
+          id="genero"
+          label="Género"
+          name="genero"
+          options={CANDIDATE_GENDER_OPTIONS}
+          placeholder="No especificado"
+          defaultValue={candidate?.genero ?? ""}
+          helpText="Dato opcional para apoyar la búsqueda de perfiles."
+        />
         <InputsHub
           id="telefono"
           label="Teléfono"
@@ -225,10 +237,12 @@ export default function CandidateForm({
         <div className="md:col-span-2">
           <CuocMultiSelect
             id="profesiones_cuoc"
-            label="Profesiones (CUOC)"
+            label="Profesiones"
             name="profesiones_cuoc"
             defaultValues={candidate?.profesiones_cuoc ?? []}
-            helpText="Busca por nombre o denominación oficial y selecciona una o varias profesiones."
+            manualName="profesion_manual"
+            defaultManualValue={candidate?.profesion_manual}
+            helpText="Busca en CUOC. Si no encuentras la profesión, puedes guardar una opción manual."
           />
         </div>
         <div className="md:col-span-2">

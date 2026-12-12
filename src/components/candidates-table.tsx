@@ -6,10 +6,10 @@ import AvailabilityPill, { Pill } from "@/components/availability-pill";
 import ButtonsHub from "@/components/buttons-hub";
 import TableFilterSelect from "@/components/table-filter-select";
 import type { CandidateListItem } from "@/lib/db/candidates";
+import { getAge } from "@/lib/date";
 
 export type CandidateColumnKey =
   | "name"
-  | "email"
   | "edad"
   | "cargos"
   | "profesiones"
@@ -35,39 +35,16 @@ type CandidatesTableProps = {
 
 const PAGE_SIZE = 10;
 
-function getAge(fechaNacimiento: string): number | null {
-  const birthDate = new Date(`${fechaNacimiento}T00:00:00.000Z`);
-  if (
-    Number.isNaN(birthDate.getTime()) ||
-    birthDate.toISOString().slice(0, 10) !== fechaNacimiento
-  ) {
-    return null;
-  }
-
-  const today = new Date();
-  let age = today.getFullYear() - birthDate.getUTCFullYear();
-  if (
-    today.getMonth() < birthDate.getUTCMonth() ||
-    (today.getMonth() === birthDate.getUTCMonth() &&
-      today.getDate() < birthDate.getUTCDate())
-  ) {
-    age -= 1;
-  }
-  return age >= 0 ? age : null;
-}
-
 function getSortValue(candidate: CandidateListItem, key: CandidateColumnKey): string | number | null {
   switch (key) {
     case "name":
       return `${candidate.nombres} ${candidate.apellidos}`;
-    case "email":
-      return candidate.email;
     case "edad":
       return getAge(candidate.fecha_nacimiento);
     case "cargos":
       return candidate.cargos;
     case "profesiones":
-      return candidate.profesiones ?? null;
+      return `${candidate.profesiones.join(" ")} ${candidate.profesion_manual ?? ""}`.trim();
     case "disponibilidad":
       return candidate.disponibilidad;
     case "referido_por":
@@ -87,8 +64,6 @@ function getValue(candidate: CandidateListItem, key: CandidateColumnKey): ReactN
           {candidate.nombres} {candidate.apellidos}
         </span>
       );
-    case "email":
-      return <span className="text-(--muted)">{candidate.email}</span>;
     case "edad": {
       const age = getAge(candidate.fecha_nacimiento);
       return age === null
@@ -98,7 +73,14 @@ function getValue(candidate: CandidateListItem, key: CandidateColumnKey): ReactN
     case "cargos":
       return candidate.cargos || <span className="text-(--muted)">—</span>;
     case "profesiones":
-      return candidate.profesiones || <span className="text-(--muted)">—</span>;
+      return candidate.profesiones.length > 0 || candidate.profesion_manual ? (
+        <span>
+          {[...candidate.profesiones, candidate.profesion_manual].filter(Boolean).join(", ")}
+          {candidate.profesion_manual && (
+            <span className="ml-1 text-xs text-(--muted)">(declarada)</span>
+          )}
+        </span>
+      ) : <span className="text-(--muted)">—</span>;
     case "disponibilidad":
       return <AvailabilityPill value={candidate.disponibilidad} />;
     case "referido_por":
@@ -128,6 +110,7 @@ export default function CandidatesTable({
   const [availability, setAvailability] = useState("");
   const [cargo, setCargo] = useState("");
   const [profession, setProfession] = useState("");
+  const [gender, setGender] = useState("");
   const [owner, setOwner] = useState("");
   const [cv, setCv] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -157,13 +140,22 @@ export default function CandidatesTable({
   const professionOptions = useMemo(() => {
     const names = new Set<string>();
     for (const candidate of candidates) {
-      for (const name of (candidate.profesiones ?? "").split(", ")) {
-        if (name) names.add(name);
-      }
+      for (const name of candidate.profesiones) names.add(name);
+      if (candidate.profesion_manual) names.add(candidate.profesion_manual);
     }
     return [...names]
       .sort((left, right) => left.localeCompare(right, "es"))
       .map((name) => ({ value: name, label: name }));
+  }, [candidates]);
+
+  const genderOptions = useMemo(() => {
+    const values = new Set<string>();
+    for (const candidate of candidates) {
+      if (candidate.genero) values.add(candidate.genero);
+    }
+    return [...values]
+      .sort((left, right) => left.localeCompare(right, "es"))
+      .map((value) => ({ value, label: value }));
   }, [candidates]);
 
   const ownerOptions = useMemo(() => {
@@ -185,7 +177,12 @@ export default function CandidatesTable({
       candidates.filter((candidate) => {
         if (availability && candidate.disponibilidad !== availability) return false;
         if (cargo && !candidate.cargos.split(", ").includes(cargo)) return false;
-        if (profession && !(candidate.profesiones ?? "").split(", ").includes(profession)) return false;
+        if (
+          profession &&
+          !candidate.profesiones.includes(profession) &&
+          candidate.profesion_manual !== profession
+        ) return false;
+        if (gender && candidate.genero !== gender) return false;
         if (owner) {
           if (owner === "unassigned") {
             if (candidate.propietario_psicologa_fk !== null) return false;
@@ -197,15 +194,16 @@ export default function CandidatesTable({
         if (cv === "no" && candidate.has_cv === 1) return false;
         return true;
       }),
-    [availability, candidates, cargo, cv, owner, profession],
+    [availability, candidates, cargo, cv, gender, owner, profession],
   );
 
-  const activeFilterCount = [availability, cargo, profession, owner, cv].filter(Boolean).length;
+  const activeFilterCount = [availability, cargo, profession, gender, owner, cv].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
   const clearFilters = () => {
     setAvailability("");
     setCargo("");
     setProfession("");
+    setGender("");
     setOwner("");
     setCv("");
   };
@@ -240,11 +238,20 @@ export default function CandidatesTable({
       />
       <TableFilterSelect
         id={`${searchId}-profession`}
-        label="Filtrar por profesión CUOC"
+        label="Filtrar por profesión"
         allLabel="Profesión: todas"
         value={profession}
         options={professionOptions}
         onChange={setProfession}
+        fullWidth
+      />
+      <TableFilterSelect
+        id={`${searchId}-gender`}
+        label="Filtrar por género"
+        allLabel="Género: todos"
+        value={gender}
+        options={genderOptions}
+        onChange={setGender}
         fullWidth
       />
       {showOwnerFilter && (
@@ -316,7 +323,9 @@ export default function CandidatesTable({
           candidate.apellidos,
           candidate.email,
           candidate.cargos,
-          candidate.profesiones ?? "",
+          candidate.profesiones.join(" "),
+          candidate.profesion_manual ?? "",
+          candidate.genero ?? "",
           candidate.disponibilidad ?? "",
           candidate.referido_por ?? "",
           candidate.propietario_nombre ?? "",
@@ -325,7 +334,7 @@ export default function CandidatesTable({
       searchPlaceholder="Buscar aspirante…"
       filters={filters}
       toolbarActions={filterToggle}
-      resetPageKey={`${availability}|${cargo}|${profession}|${owner}|${cv}`}
+      resetPageKey={`${availability}|${cargo}|${profession}|${gender}|${owner}|${cv}`}
       pageSize={searchable ? PAGE_SIZE : undefined}
       emptyTitle={emptyMessage}
       emptyDescription={emptyDescription}

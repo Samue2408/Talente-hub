@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  candidateGenderSchema,
+  manualProfessionSchema,
+} from "@/validation/candidate-profile";
 
 const optionalText = z
   .union([z.string().trim(), z.null()])
@@ -30,6 +34,8 @@ export const createCandidateSchema = z.object({
   nombres: z.string().trim().min(1),
   apellidos: z.string().trim().min(1),
   fecha_nacimiento: z.iso.date(),
+  genero: candidateGenderSchema,
+  profesion_manual: manualProfessionSchema,
   telefono: z.string().trim().min(1),
   email: emailSchema,
   nivel_academico_fk: z.number().int().positive(),

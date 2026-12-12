@@ -65,6 +65,9 @@ El correo electrónico puede repetirse entre psicólogas diferentes, pero debe s
 - Archivo de candidatos.
 - Asociación con cargos y etiquetas.
 - Consulta de información académica y disponibilidad.
+- Asociación con profesiones CUOC y una profesión manual de respaldo cuando no exista una opción adecuada en CUOC.
+- Género opcional con opciones controladas; edad calculada desde la fecha de nacimiento, sin persistirla.
+- Filtros de búsqueda por género y profesión, aplicados dentro del alcance de cada rol.
 
 Se debe conservar la estructura de información que ya existe en el proyecto y en las migraciones. No inventar campos ni modificar el modelo sin justificarlo y solicitar autorización.
 
@@ -89,14 +92,10 @@ SUPERADMIN podrá asignar candidatos sin propietaria y transferir candidatos ent
 - Acceso mediante validación de permisos en el servidor.
 
 ### Dashboard
-Se desarrollará posteriormente, cuando existan los campos y reglas necesarios para calcular correctamente estos indicadores:
-
-- Total de candidatos.
-- Candidatos disponibles.
-- Candidatos contratados.
-- Candidatos con hojas de vida pendientes de actualización.
-
-No inventar estados ni reglas para estos indicadores.
+- **PSICOLOGA:** total, disponibles inmediatamente y pendientes de actualización (sin cambios por más de 12 meses).
+- **SUPERADMIN:** total, aspirantes sin asignar, psicólogas activas con su distribución de aspirantes, invitaciones activas que vencen en los próximos 7 días y registros recientes.
+- No mostrar estadísticas agregadas de género en el dashboard.
+- No inventar el estado de “contratado”; requiere una regla de negocio y persistencia autorizadas.
 
 ## 6. Información de candidatos
 
@@ -106,6 +105,8 @@ No agregar, eliminar ni renombrar campos por iniciativa propia.
 
 Antes de implementar funcionalidades nuevas, revisar las migraciones y los tipos existentes para identificar qué información está disponible.
 
+El género es opcional y se limita a opciones controladas. La profesión manual es un único texto de respaldo, separado de `candidatos_cuoc`; nunca debe recibir un código CUOC inventado.
+
 ## 7. Privacidad y seguridad
 
 - Validar permisos en el servidor en todas las operaciones.
@@ -114,6 +115,7 @@ Antes de implementar funcionalidades nuevas, revisar las migraciones y los tipos
 - Proteger los documentos almacenados en R2.
 - Usar invitaciones de un solo uso y con vencimiento.
 - Registrar el consentimiento para el tratamiento de datos personales.
+- Tratar el género como dato opcional de perfil y usarlo para búsqueda individual; no presentarlo como estadística agregada.
 - No exponer información de candidatos entre psicólogas.
 
 ## 8. Tecnologías

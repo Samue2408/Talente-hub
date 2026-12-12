@@ -3,6 +3,7 @@ import {
   candidateListScope,
   type AuthContext,
 } from "@/lib/auth/auth";
+import type { CandidateGender } from "@/lib/candidate-profile";
 import { getDatabase } from "@/lib/db/client";
 import { resolveCuocSelections } from "@/lib/cuoc";
 
@@ -11,11 +12,13 @@ export type CandidateListItem = {
   nombres: string;
   apellidos: string;
   fecha_nacimiento: string;
+  genero: CandidateGender | null;
+  profesion_manual: string | null;
   email: string;
   disponibilidad: string | null;
   referido_por: string | null;
   cargos: string;
-  profesiones: string;
+  profesiones: string[];
   has_cv: number;
   propietario_psicologa_fk: number | null;
   propietario_nombre: string | null;
@@ -25,6 +28,16 @@ export type CandidateDashboardMetrics = {
   total: number;
   availableImmediately: number;
   pendingUpdate: number;
+};
+
+export type CandidateAdminDashboardMetrics = {
+  total: number;
+  unassigned: number;
+  psychologistWorkload: Array<{
+    id: number;
+    nombre: string;
+    candidateCount: number;
+  }>;
 };
 
 export type CandidateCatalogItem = {
@@ -56,6 +69,8 @@ export type CreateCandidateInput = {
   nombres: string;
   apellidos: string;
   fecha_nacimiento: string;
+  genero: CandidateGender | null;
+  profesion_manual: string | null;
   telefono: string;
   email: string;
   nivel_academico_fk: number;
@@ -76,6 +91,8 @@ export type CandidateDetail = {
   nombres: string;
   apellidos: string;
   fecha_nacimiento: string;
+  genero: CandidateGender | null;
+  profesion_manual: string | null;
   telefono: string;
   email: string;
   nivel_academico_fk: number;
@@ -263,7 +280,7 @@ export async function createCandidate(
   input: CreateCandidateInput,
 ): Promise<number> {
   const db = await getDatabase();
-  const { cargoIds, tagIds } = await assertCatalogSelections(db, input);
+  const { cargoIds, tagIds, profesiones } = await assertCatalogSelections(db, input);
 
   let ownerId: number | null;
   if (auth.user.role === "PSICOLOGA") {
@@ -300,6 +317,8 @@ export async function createCandidate(
         nombres,
         apellidos,
         fecha_nacimiento,
+        genero,
+        profesion_manual,
         telefono,
         email,
         nivel_academico_fk,
@@ -309,11 +328,13 @@ export async function createCandidate(
         notas,
         creado_por_usuario_fk,
         propietario_psicologa_fk
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       input.nombres,
       input.apellidos,
       input.fecha_nacimiento,
+      input.genero,
+      input.profesion_manual,
       input.telefono,
       normalizeEmail(input.email),
       input.nivel_academico_fk,
@@ -339,6 +360,13 @@ export async function createCandidate(
       INSERT INTO candidatos_tag (candidato_fk, tag_fk)
       SELECT MAX(id), ? FROM candidatos
     `).bind(tagId));
+  }
+
+  for (const profesion of profesiones) {
+    statements.push(db.prepare(`
+      INSERT INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion)
+      SELECT MAX(id), ?, ?, ? FROM candidatos
+    `).bind(profesion.codigo, profesion.nombre, profesion.denominacion));
   }
 
   const results = await db.batch(statements);
@@ -383,6 +411,8 @@ export async function updateCandidate(
         nombres = ?,
         apellidos = ?,
         fecha_nacimiento = ?,
+        genero = ?,
+        profesion_manual = ?,
         telefono = ?,
         email = ?,
         nivel_academico_fk = ?,
@@ -396,6 +426,8 @@ export async function updateCandidate(
       input.nombres,
       input.apellidos,
       input.fecha_nacimiento,
+      input.genero,
+      input.profesion_manual,
       input.telefono,
       normalizeEmail(input.email),
       input.nivel_academico_fk,
@@ -551,6 +583,8 @@ export async function getCandidateDetail(
         c.nombres,
         c.apellidos,
         c.fecha_nacimiento,
+        c.genero,
+        c.profesion_manual,
         c.telefono,
         c.email,
         c.nivel_academico_fk,
@@ -637,6 +671,52 @@ export async function countCandidates(auth: AuthContext): Promise<number> {
   return result?.total ?? 0;
 }
 
+export async function getCandidateAdminDashboardMetrics(
+  auth: AuthContext,
+): Promise<CandidateAdminDashboardMetrics> {
+  if (auth.user.role !== "SUPERADMIN") {
+    throw new AuthorizationError(403, "Solo un administrador puede consultar este resumen");
+  }
+
+  const db = await getDatabase();
+  const [counts, workload] = await Promise.all([
+    db
+      .prepare(`
+        SELECT
+          COUNT(*) AS total,
+          COALESCE(SUM(
+            CASE WHEN c.propietario_psicologa_fk IS NULL THEN 1 ELSE 0 END
+          ), 0) AS unassigned
+        FROM candidatos c
+      `)
+      .first<{ total: number; unassigned: number }>(),
+    db
+      .prepare(`
+        SELECT
+          u.id,
+          TRIM(COALESCE(u.nombres, '') || ' ' || COALESCE(u.apellidos, '')) AS nombre,
+          COUNT(c.id) AS candidate_count
+        FROM usuarios u
+        INNER JOIN roles r ON r.id = u.rol_fk AND r.nombre = 'PSICOLOGA'
+        LEFT JOIN candidatos c ON c.propietario_psicologa_fk = u.id
+        WHERE u.activo = 1
+        GROUP BY u.id, u.nombres, u.apellidos
+        ORDER BY candidate_count DESC, u.nombres COLLATE NOCASE, u.apellidos COLLATE NOCASE
+      `)
+      .all<{ id: number; nombre: string; candidate_count: number }>(),
+  ]);
+
+  return {
+    total: counts?.total ?? 0,
+    unassigned: counts?.unassigned ?? 0,
+    psychologistWorkload: workload.results.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      candidateCount: item.candidate_count,
+    })),
+  };
+}
+
 export async function getCandidateDashboardMetrics(
   auth: AuthContext,
 ): Promise<CandidateDashboardMetrics> {
@@ -689,6 +769,8 @@ export async function listCandidates(
           c.nombres,
           c.apellidos,
           c.fecha_nacimiento,
+          c.genero,
+          c.profesion_manual,
           c.email,
           d.nombre AS disponibilidad,
           c.referido_por,
@@ -722,7 +804,7 @@ export async function listCandidates(
     .bind(...params)
     .all<Omit<CandidateListItem, "profesiones">>();
 
-  const rows = result.results as Array<Omit<CandidateListItem, "profesiones"> & { profesiones?: string }>;
+  const rows = result.results;
   if (rows.length === 0) return [] as CandidateListItem[];
 
   const ids = rows.map((r) => r.id);
@@ -747,6 +829,6 @@ export async function listCandidates(
 
   return rows.map((row) => ({
     ...row,
-    profesiones: (byCandidate.get(row.id) ?? []).join(", "),
+    profesiones: byCandidate.get(row.id) ?? [],
   }));
 }

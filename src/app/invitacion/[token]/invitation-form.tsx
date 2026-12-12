@@ -8,6 +8,7 @@ import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
 import TextareasHub from "@/components/textareas-hub";
+import { CANDIDATE_GENDER_OPTIONS } from "@/lib/candidate-profile";
 import type { InvitationFormCandidate } from "@/lib/db/invitations";
 
 type InvitationFormProps = {
@@ -62,6 +63,8 @@ export default function InvitationForm({
             nombres: String(formData.get("nombres") ?? ""),
             apellidos: String(formData.get("apellidos") ?? ""),
             fecha_nacimiento: String(formData.get("fecha_nacimiento") ?? ""),
+            genero: String(formData.get("genero") ?? "") || null,
+            profesion_manual: String(formData.get("profesion_manual") ?? "") || null,
             telefono: String(formData.get("telefono") ?? ""),
             email: String(formData.get("email") ?? ""),
             nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
@@ -76,6 +79,8 @@ export default function InvitationForm({
         : {
             telefono: String(formData.get("telefono") ?? ""),
             email: String(formData.get("email") ?? ""),
+            genero: String(formData.get("genero") ?? "") || null,
+            profesion_manual: String(formData.get("profesion_manual") ?? "") || null,
             nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
             disponibilidad_fk: Number(formData.get("disponibilidad_fk")),
             cargos: formData.getAll("cargos").map(Number),
@@ -164,6 +169,15 @@ export default function InvitationForm({
             <InputsHub id="nombres" label="Nombres" name="nombres" required autoComplete="given-name" />
             <InputsHub id="apellidos" label="Apellidos" name="apellidos" required autoComplete="family-name" />
             <InputsHub id="fecha_nacimiento" label="Fecha de nacimiento" name="fecha_nacimiento" type="date" required />
+            <SelectsHub
+              id="genero"
+              label="Género"
+              name="genero"
+              options={CANDIDATE_GENDER_OPTIONS}
+              placeholder="No especificado"
+              defaultValue=""
+              helpText="Dato opcional."
+            />
           </>
         )}
         <InputsHub
@@ -175,6 +189,17 @@ export default function InvitationForm({
           autoComplete="tel"
           defaultValue={candidate?.telefono}
         />
+        {!isRegister && (
+          <SelectsHub
+            id="genero"
+            label="Género"
+            name="genero"
+            options={CANDIDATE_GENDER_OPTIONS}
+            placeholder="No especificado"
+            defaultValue={candidate?.genero ?? ""}
+            helpText="Dato opcional."
+          />
+        )}
         <InputsHub
           id="email"
           label="Correo electrónico"
@@ -206,10 +231,12 @@ export default function InvitationForm({
         <div className="sm:col-span-2">
           <CuocMultiSelect
             id="profesiones_cuoc"
-            label="Profesiones (CUOC)"
+            label="Profesiones"
             name="profesiones_cuoc"
             defaultValues={candidate?.profesiones_cuoc ?? []}
-            helpText="Busca por nombre o denominación oficial y selecciona una o varias profesiones."
+            manualName="profesion_manual"
+            defaultManualValue={candidate?.profesion_manual}
+            helpText="Busca en CUOC. Si no encuentras la profesión, puedes guardar una opción manual."
           />
         </div>
         <div className="sm:col-span-2">

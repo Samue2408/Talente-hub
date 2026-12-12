@@ -1,9 +1,10 @@
 import { requirePageAuth } from "@/lib/auth/auth";
 import {
-  countCandidates,
+  getCandidateAdminDashboardMetrics,
   getCandidateDashboardMetrics,
   listCandidates,
 } from "@/lib/db/candidates";
+import { countExpiringAdminInvitations } from "@/lib/db/invitations";
 import DashboardView from "./dashboard-view";
 
 export default async function Dashboard() {
@@ -11,15 +12,17 @@ export default async function Dashboard() {
   const displayName = auth.user.nombres.split(" ")[0];
 
   if (auth.user.role === "SUPERADMIN") {
-    const [candidateCount, recentCandidates] = await Promise.all([
-      countCandidates(auth),
+    const [metrics, recentCandidates, expiringInvitations] = await Promise.all([
+      getCandidateAdminDashboardMetrics(auth),
       listCandidates(auth, 5),
+      countExpiringAdminInvitations(auth),
     ]);
     return (
       <DashboardView
         displayName={displayName}
         role="SUPERADMIN"
-        candidateCount={candidateCount}
+        metrics={metrics}
+        expiringInvitations={expiringInvitations}
         recentCandidates={recentCandidates}
       />
     );

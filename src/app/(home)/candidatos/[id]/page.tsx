@@ -7,6 +7,7 @@ import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
 import { assertCandidateAccess, requirePageAuth } from "@/lib/auth/auth";
+import { getAge } from "@/lib/date";
 import { getCandidateDetail, listActivePsychologists } from "@/lib/db/candidates";
 import { listCandidateInvitations } from "@/lib/db/invitations";
 import CandidateCvManager from "./candidate-cv-manager";
@@ -106,6 +107,7 @@ export default async function CandidateDetailPage({
   const invitations = (await listCandidateInvitations(auth, candidate.id)) ?? [];
 
   const fullName = `${candidate.nombres} ${candidate.apellidos}`;
+  const age = getAge(candidate.fecha_nacimiento);
   const isSuperAdmin = auth.user.role === "SUPERADMIN";
   const psychologistOptions = isSuperAdmin
     ? (await listActivePsychologists()).map((psychologist) => ({
@@ -175,6 +177,14 @@ export default async function CandidateDetailPage({
               <Field label="Fecha de nacimiento">
                 {formatDateOnly(candidate.fecha_nacimiento)}
               </Field>
+              <Field label="Edad">
+                {age === null
+                  ? <span className="text-(--muted)">—</span>
+                  : `${age} ${age === 1 ? "año" : "años"}`}
+              </Field>
+              <Field label="Género">
+                {candidate.genero || <span className="text-(--muted)">—</span>}
+              </Field>
               <Field label="Teléfono">
                 <a
                   href={`tel:${candidate.telefono}`}
@@ -204,9 +214,9 @@ export default async function CandidateDetailPage({
               <Field label="Disponibilidad">
                 <AvailabilityPill value={candidate.disponibilidad} />
               </Field>
-              <Field label="Profesiones (CUOC)" wide>
-                {(candidate.profesiones_cuoc ?? []).length === 0 ? (
-                  <span className="text-(--muted)">Sin profesiones CUOC asignadas.</span>
+              <Field label="Profesiones" wide>
+                {(candidate.profesiones_cuoc ?? []).length === 0 && !candidate.profesion_manual ? (
+                  <span className="text-(--muted)">Sin profesiones registradas.</span>
                 ) : (
                   <ul className="flex flex-wrap gap-2">
                     {(candidate.profesiones_cuoc ?? []).map((item) => (
@@ -216,6 +226,14 @@ export default async function CandidateDetailPage({
                         </span>
                       </li>
                     ))}
+                    {candidate.profesion_manual && (
+                      <li key="manual">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--surface-muted) px-2.5 py-1 text-xs font-medium text-(--foreground) ring-1 ring-inset ring-(--border)">
+                          {candidate.profesion_manual}
+                          <span className="text-(--muted)">Declarada</span>
+                        </span>
+                      </li>
+                    )}
                   </ul>
                 )}
               </Field>
