@@ -277,7 +277,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           <InputsHub id="nombres" name="nombres" label="Nombres" required maxLength={100} autoComplete="given-name" />
           <InputsHub id="apellidos" name="apellidos" label="Apellidos" required maxLength={100} autoComplete="family-name" />
           <InputsHub id="email" name="email" label="Correo electrónico" icon="user" type="email" required maxLength={254} autoComplete="email" />
-          <InputsHub id="password" name="password" label="Contraseña inicial" icon="lock" type="password" required minLength={8} maxLength={128} autoComplete="new-password" />
+          <InputsHub id="password" name="password" label="Contraseña inicial" icon="lock" type="password" showPasswordToggle required minLength={8} maxLength={128} autoComplete="new-password" />
           <div className="flex justify-end gap-2 pt-2">
             <ButtonsHub variant="ghost" onClick={() => setCreateOpen(false)}>
               Cancelar
