@@ -46,7 +46,7 @@ export default function Sidebar({ isSuperAdmin = false, user }: SidebarProps) {
   ];
 
   return (
-    <aside className="sticky top-0 z-30 flex w-full min-w-0 shrink-0 flex-col bg-(--brand) text-(--brand-ink) lg:h-dvh lg:w-56 lg:border-r lg:border-white/10 xl:w-60">
+    <aside className="sticky top-0 z-30 flex w-full min-w-0 shrink-0 flex-col bg-(--brand) text-(--brand-ink) dark:bg-(--surface) lg:h-dvh lg:w-56 lg:border-r lg:border-white/10 xl:w-60">
       <div className="flex h-16 items-center justify-between gap-3 px-4 lg:h-auto lg:px-5 lg:py-7">
         <Link href="/dashboard" aria-label="Ir al resumen" className="shrink-0 rounded-lg">
           <Image
@@ -75,7 +75,7 @@ export default function Sidebar({ isSuperAdmin = false, user }: SidebarProps) {
           mobileOpen
             ? "flex"
             : "hidden"
-        } absolute left-0 right-0 top-full flex-col gap-1 border-b border-white/15 bg-(--brand) px-3 pb-4 pt-1 shadow-2xl lg:static lg:flex lg:flex-1 lg:border-0 lg:px-4 lg:pb-5 lg:pt-0 lg:shadow-none`}
+        } absolute left-0 right-0 top-full flex-col gap-1 border-b border-white/15 bg-(--brand) px-3 pb-4 pt-1 shadow-2xl dark:bg-(--surface) lg:static lg:flex lg:flex-1 lg:border-0 lg:px-4 lg:pb-5 lg:pt-0 lg:shadow-none`}
       >
         {navItems.map((item) => {
           const isActive = pathname === item.link || pathname.startsWith(`${item.link}/`);
