@@ -1,15 +1,22 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/auth";
 import {
+  getUnreadNotificationCount,
   listNotifications,
   markAllNotificationsRead,
 } from "@/lib/db/notifications";
 
-export async function GET() {
+export async function GET(request: Request) {
   const authorization = await requireAuth();
   if (!authorization.ok) return authorization.response;
 
   try {
+    if (new URL(request.url).searchParams.get("summary") === "1") {
+      return NextResponse.json({
+        unreadCount: await getUnreadNotificationCount(authorization.auth.user.id),
+      });
+    }
+
     return NextResponse.json(
       await listNotifications(authorization.auth.user.id),
     );

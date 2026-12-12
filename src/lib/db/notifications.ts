@@ -20,12 +20,26 @@ async function database() {
   return (env as CloudflareEnv).DB;
 }
 
+export async function getUnreadNotificationCount(userId: number): Promise<number> {
+  const db = await database();
+  const result = await db
+    .prepare(`
+      SELECT COUNT(*) AS count
+      FROM notificaciones
+      WHERE destinatario_usuario_fk = ? AND leida_at IS NULL
+    `)
+    .bind(userId)
+    .first<{ count: number }>();
+
+  return Number(result?.count ?? 0);
+}
+
 export async function listNotifications(userId: number): Promise<{
   notifications: AppNotification[];
   unreadCount: number;
 }> {
   const db = await database();
-  const [notifications, count] = await Promise.all([
+  const [notifications, unreadCount] = await Promise.all([
     db.prepare(`
       SELECT
         n.id,
@@ -42,16 +56,12 @@ export async function listNotifications(userId: number): Promise<{
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT 100
     `).bind(userId).all<AppNotification>(),
-    db.prepare(`
-      SELECT COUNT(*) AS count
-      FROM notificaciones
-      WHERE destinatario_usuario_fk = ? AND leida_at IS NULL
-    `).bind(userId).first<{ count: number }>(),
+    getUnreadNotificationCount(userId),
   ]);
 
   return {
     notifications: notifications.results,
-    unreadCount: Number(count?.count ?? 0),
+    unreadCount,
   };
 }
 

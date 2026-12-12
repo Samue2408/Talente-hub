@@ -8,6 +8,7 @@ import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
 import type { AppNotification } from "@/lib/db/notifications";
+import { NOTIFICATIONS_UPDATED_EVENT } from "@/lib/notification-events";
 
 type NotificationResponse = {
   notifications?: AppNotification[];
@@ -62,6 +63,7 @@ export default function NotificationCenter() {
       const response = await fetch(`/api/notifications/${id}`, { method: "PATCH" });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No se pudo actualizar la notificación");
+      window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
       await loadNotifications();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Error inesperado");
@@ -81,6 +83,7 @@ export default function NotificationCenter() {
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No se pudieron actualizar las notificaciones");
+      window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
       await loadNotifications();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Error inesperado");

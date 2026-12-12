@@ -1,6 +1,7 @@
 "use client";
 
 import ButtonsHub from "@/components/buttons-hub";
+import NotificationBell from "@/components/notification-bell";
 import { useTheme } from "@/components/theme-provider";
 
 interface LogoutResponse {
@@ -27,6 +28,7 @@ export default function Navbar() {
       aria-label="Controles de cuenta"
       className="sticky top-16 z-20 flex h-16 items-center justify-end gap-1.5 border-b border-(--border) bg-(--surface) px-4 sm:px-6 lg:top-0 lg:px-8"
     >
+      <NotificationBell />
       <ButtonsHub
         variant="secondary"
         icon={theme === "dark" ? "sun" : "moon"}
