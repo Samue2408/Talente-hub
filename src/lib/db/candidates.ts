@@ -20,6 +20,12 @@ export type CandidateListItem = {
   propietario_nombre: string | null;
 };
 
+export type CandidateDashboardMetrics = {
+  total: number;
+  availableImmediately: number;
+  pendingUpdate: number;
+};
+
 export type CandidateCatalogItem = {
   id: number;
   nombre: string;
@@ -628,6 +634,42 @@ export async function countCandidates(auth: AuthContext): Promise<number> {
     .first<{ total: number }>();
 
   return result?.total ?? 0;
+}
+
+export async function getCandidateDashboardMetrics(
+  auth: AuthContext,
+): Promise<CandidateDashboardMetrics> {
+  const db = await getDatabase();
+  const scope = candidateListScope(auth);
+  const result = await db
+    .prepare(`
+      SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(
+          CASE WHEN d.nombre = ? THEN 1 ELSE 0 END
+        ), 0) AS available_immediately,
+        COALESCE(SUM(
+          CASE
+            WHEN julianday(c.updated_at) < julianday('now', '-12 months') THEN 1
+            ELSE 0
+          END
+        ), 0) AS pending_update
+      FROM candidatos c
+      LEFT JOIN disponibilidades d ON d.id = c.disponibilidad_fk
+      WHERE ${scope.whereSql}
+    `)
+    .bind("Disponible inmediatamente", ...scope.params)
+    .first<{
+      total: number;
+      available_immediately: number;
+      pending_update: number;
+    }>();
+
+  return {
+    total: result?.total ?? 0,
+    availableImmediately: result?.available_immediately ?? 0,
+    pendingUpdate: result?.pending_update ?? 0,
+  };
 }
 
 export async function listCandidates(

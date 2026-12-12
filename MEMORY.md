@@ -16,7 +16,8 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - SUPERADMIN administra el historial de invitaciones en `/invitaciones`; los enlaces perdidos se reemiten con un token nuevo (el token original no se puede recuperar del hash), revocando el anterior si seguía activo.
 - **CRUD de catálogos** (solo SUPERADMIN): `/catalogos` con pestañas para niveles, disponibilidades, cargos y etiquetas; crear, renombrar y eliminar. La API vive en `/api/admin/catalogs[/[key][/[id]]]`. Un registro en uso no se puede borrar (409); los conteos de uso salen de `candidatos` y las tablas puente. Verificación local 13/13 + UI 5/5 (crear, renombrar y eliminar desde el navegador).
 - Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2**, **21/21 de invitaciones** y **13/13 de catálogos**.
-- Pendiente de código: dashboard avanzado y archivo/estados (estos últimos requieren columnas nuevas con autorización).
+- Dashboard de psicólogas: total, disponibles inmediatamente y pendientes con `updated_at` anterior a 12 meses; SUPERADMIN conserva total + recientes. Contratados queda pendiente de definir un estado.
+- Pendiente de código: archivo/estados (requieren columnas nuevas con autorización).
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
 - D1 local: 4 usuarios, 2 candidatos reales (id 1 Jefferson, propietaria 4; id 8 Ana Lucía, propietaria 9), 0 invitaciones.

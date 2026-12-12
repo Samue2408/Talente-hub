@@ -5,19 +5,21 @@ type MetricCardProps = {
   value: string;
   description: string;
   icon: string;
-  tone?: "primary" | "secondary" | "tertiary";
+  tone?: "primary" | "secondary" | "tertiary" | "warning";
 };
 
 const toneClasses = {
   primary: "text-(--color-primary)",
   secondary: "text-(--color-secondary)",
   tertiary: "text-(--color-tertiary)",
+  warning: "text-(--color-warning)",
 };
 
 const iconToneClasses = {
   primary: "bg-(--brand-soft) text-(--color-tertiary)",
   secondary: "bg-(--color-success-soft) text-(--color-success)",
   tertiary: "bg-(--brand-soft) text-(--color-tertiary)",
+  warning: "bg-(--color-warning-soft) text-(--color-warning)",
 };
 
 export default function MetricCard({
