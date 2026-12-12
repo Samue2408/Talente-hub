@@ -241,6 +241,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           searchPlaceholder="Buscar cuenta…"
           filters={filters}
           toolbarActions={filterToggle}
+          onRefresh={loadUsers}
           resetPageKey={`${roleFilter}|${statusFilter}`}
           pageSize={10}
           loading={loading}

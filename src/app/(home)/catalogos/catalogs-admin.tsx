@@ -239,6 +239,7 @@ export default function CatalogsAdmin() {
             getSearchText={(item) => item.nombre}
             searchId={`catalog-search-${activeKey}`}
             searchPlaceholder={`Buscar ${activeTab.singular}…`}
+            onRefresh={loadCatalogs}
             pageSize={12}
             loading={loading}
             error={listError || undefined}
