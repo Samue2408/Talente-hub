@@ -109,6 +109,7 @@ export default function Login() {
             <InputsHub
               icon="lock"
               type="password"
+              showPasswordToggle
               id="password"
               name="password"
               placeholder="Contraseña"
