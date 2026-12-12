@@ -75,6 +75,20 @@ export type RegistrationInvitationListItem = {
   propietario_nombre: string | null;
 };
 
+export type AdminInvitationListItem = {
+  id: number;
+  tipo: string;
+  estado: InvitationState;
+  expires_at: string;
+  used_at: string | null;
+  creado_por_nombre: string | null;
+  propietario_psicologa_fk: number | null;
+  propietario_nombre: string | null;
+  candidato_fk: number | null;
+  candidato_nombre: string | null;
+  candidato_email: string | null;
+};
+
 export type InvitationLookup =
   | {
       status: "ok";
@@ -170,10 +184,11 @@ export async function createCandidateInvitation(
 
   const result = await db
     .prepare(`
-      INSERT INTO invitaciones (candidato_fk, token_hash, estado, tipo, expires_at)
-      VALUES (?, ?, 'active', ?, ?)
+      INSERT INTO invitaciones (
+        candidato_fk, token_hash, estado, tipo, expires_at, creado_por_usuario_fk
+      ) VALUES (?, ?, 'active', ?, ?, ?)
     `)
-    .bind(candidateId, tokenHash, INVITATION_TYPE_UPDATE, expiresAt)
+    .bind(candidateId, tokenHash, INVITATION_TYPE_UPDATE, expiresAt, auth.user.id)
     .run();
 
   const invitationId = result.meta.last_row_id;
@@ -290,6 +305,158 @@ export async function listRegistrationInvitations(
     used_at: row.used_at,
     propietario_nombre: row.propietario_nombre,
   }));
+}
+
+export async function listAdminInvitations(
+  auth: AuthContext,
+): Promise<AdminInvitationListItem[]> {
+  if (auth.user.role !== "SUPERADMIN") {
+    throw new InvitationUnavailableError("unavailable");
+  }
+
+  const db = await getDatabase();
+  const result = await db
+    .prepare(`
+      SELECT
+        i.id,
+        i.tipo,
+        i.estado,
+        i.expires_at,
+        i.used_at,
+        NULLIF(
+          TRIM(COALESCE(creador.nombres, '') || ' ' || COALESCE(creador.apellidos, '')),
+          ''
+        ) AS creado_por_nombre,
+        COALESCE(i.propietario_psicologa_fk, c.propietario_psicologa_fk)
+          AS propietario_psicologa_fk,
+        NULLIF(
+          TRIM(COALESCE(propietaria.nombres, '') || ' ' || COALESCE(propietaria.apellidos, '')),
+          ''
+        ) AS propietario_nombre,
+        c.id AS candidato_fk,
+        NULLIF(
+          TRIM(COALESCE(c.nombres, '') || ' ' || COALESCE(c.apellidos, '')),
+          ''
+        ) AS candidato_nombre,
+        c.email AS candidato_email
+      FROM invitaciones i
+      LEFT JOIN candidatos c ON c.id = i.candidato_fk
+      LEFT JOIN usuarios creador ON creador.id = i.creado_por_usuario_fk
+      LEFT JOIN usuarios propietaria
+        ON propietaria.id = COALESCE(i.propietario_psicologa_fk, c.propietario_psicologa_fk)
+      WHERE i.tipo IN (?, ?)
+      ORDER BY i.id DESC
+    `)
+    .bind(INVITATION_TYPE_REGISTER, INVITATION_TYPE_UPDATE)
+    .all<Omit<AdminInvitationListItem, "estado"> & { estado: string }>();
+
+  return result.results.map((row) => ({
+    ...row,
+    estado: stateOf(row),
+  }));
+}
+
+export async function reissueAdminInvitation(
+  auth: AuthContext,
+  invitationId: number,
+  expiresInDays: InvitationExpirationDays,
+): Promise<{ token: string; invitationId: number; expiresAt: string }> {
+  if (auth.user.role !== "SUPERADMIN") {
+    throw new InvitationUnavailableError("unavailable");
+  }
+
+  const db = await getDatabase();
+  const source = await db
+    .prepare(`
+      SELECT
+        i.id,
+        i.tipo,
+        i.estado,
+        i.expires_at,
+        i.used_at,
+        i.candidato_fk,
+        i.propietario_psicologa_fk,
+        c.propietario_psicologa_fk AS candidato_propietaria_fk
+      FROM invitaciones i
+      LEFT JOIN candidatos c ON c.id = i.candidato_fk
+      WHERE i.id = ? AND i.tipo IN (?, ?)
+      LIMIT 1
+    `)
+    .bind(invitationId, INVITATION_TYPE_REGISTER, INVITATION_TYPE_UPDATE)
+    .first<{
+      id: number;
+      tipo: string;
+      estado: string;
+      expires_at: string;
+      used_at: string | null;
+      candidato_fk: number | null;
+      propietario_psicologa_fk: number | null;
+      candidato_propietaria_fk: number | null;
+    }>();
+
+  if (!source) throw new InvitationUnavailableError("not_found");
+  if (stateOf(source) === "used") {
+    throw new InvitationConflictError("Las invitaciones usadas no se pueden reemitir.");
+  }
+  if (source.tipo === INVITATION_TYPE_UPDATE && source.candidato_fk === null) {
+    throw new InvitationUnavailableError("unavailable");
+  }
+
+  const ownerId = source.propietario_psicologa_fk ?? source.candidato_propietaria_fk;
+  if (
+    source.tipo === INVITATION_TYPE_REGISTER &&
+    ownerId !== null &&
+    !(await assertActivePsychologistOwner(db, ownerId))
+  ) {
+    throw new InvitationReferenceError(
+      "La psicóloga asignada ya no está activa. Revisa la asignación antes de emitir otro enlace.",
+    );
+  }
+
+  const token = generateInvitationToken();
+  const tokenHash = await hashToken(token);
+  const expiresAt = new Date(Date.now() + expiresInDays * DAY_MS).toISOString();
+  const results = await db.batch([
+    db
+      .prepare(`
+        UPDATE invitaciones
+        SET estado = 'revoked'
+        WHERE id = ? AND estado = 'active' AND used_at IS NULL
+      `)
+      .bind(invitationId),
+    db
+      .prepare(`
+        INSERT INTO invitaciones (
+          candidato_fk,
+          token_hash,
+          estado,
+          tipo,
+          expires_at,
+          creado_por_usuario_fk,
+          propietario_psicologa_fk
+        )
+        SELECT
+          i.candidato_fk,
+          ?,
+          'active',
+          i.tipo,
+          ?,
+          ?,
+          COALESCE(i.propietario_psicologa_fk, c.propietario_psicologa_fk)
+        FROM invitaciones i
+        LEFT JOIN candidatos c ON c.id = i.candidato_fk
+        WHERE i.id = ? AND i.estado = 'revoked' AND i.used_at IS NULL
+      `)
+      .bind(tokenHash, expiresAt, auth.user.id, invitationId),
+  ]);
+  const newInvitationId = results[1]?.meta.last_row_id;
+  if (!newInvitationId || (results[1].meta.changes ?? 0) !== 1) {
+    throw new InvitationConflictError(
+      "La invitación cambió de estado y no se pudo reemitir.",
+    );
+  }
+
+  return { token, invitationId: newInvitationId, expiresAt };
 }
 
 export async function revokeRegistrationInvitation(
