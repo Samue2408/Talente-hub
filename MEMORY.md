@@ -3,11 +3,13 @@
 Continuidad del proyecto. Actualizar al terminar cada tarea. Máx. ~50 líneas.
 Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CONTEXT.md`.
 
-## Estado actual (verificado 2026-12-11)
+## Estado actual (verificado 2026-12-12)
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Implementados y probados manualmente: login, sesiones, rate limit, protección de rutas, admin de psicólogas.
-- Flujo principal de aspirantes: listado con **búsqueda, filtros, paginación y edad calculada desde la fecha de nacimiento** (el correo permanece en la ficha), alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- Flujo principal de aspirantes: listado con **búsqueda, filtros, paginación y edad calculada desde la fecha de nacimiento** (en tabla y ficha; el correo permanece solo en la ficha), alta, **ficha `/candidatos/[id]` y edición `/candidatos/[id]/editar`**.
+- **Perfil:** género opcional controlado y una profesión manual de respaldo cuando no exista una opción CUOC; ambos se capturan en flujos internos e invitaciones.
+- **Profesiones CUOC:** alta y edición guardan la relación en `candidatos_cuoc`; `denominacion` puede ser `NULL` al elegir una ocupación general. La profesión manual se guarda separada, sin código CUOC inventado.
 - **Asignación y transferencia** (solo SUPERADMIN): tarjeta “Asignación” en la ficha, endpoint `PATCH /api/candidates/[id]/owner`. Conserva creador y hoja de vida; bloquea el cambio con 409 si la propietaria destino ya tiene ese correo.
 - **Hojas de vida en R2**: adjuntar, reemplazar, descargar y eliminar desde la ficha (`/api/candidates/[id]/cv`). PDF/DOC/DOCX, máximo 10 MB; descarga privada validando propiedad.
 - **404 propios**: página global (`src/app/not-found.tsx`) y dentro del shell (`(home)/not-found.tsx`); las fichas ajenas/inexistentes usan la variante del shell.
@@ -16,7 +18,8 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - SUPERADMIN administra el historial de invitaciones en `/invitaciones`; los enlaces perdidos se reemiten con un token nuevo (el token original no se puede recuperar del hash), revocando el anterior si seguía activo.
 - **CRUD de catálogos** (solo SUPERADMIN): `/catalogos` con pestañas para niveles, disponibilidades, cargos y etiquetas; crear, renombrar y eliminar. La API vive en `/api/admin/catalogs[/[key][/[id]]]`. Un registro en uso no se puede borrar (409); los conteos de uso salen de `candidatos` y las tablas puente. Verificación local 13/13 + UI 5/5 (crear, renombrar y eliminar desde el navegador).
 - Verificación automática: 17/17 del flujo, 15/15 de 404/filtros/paginación, 18/18 de asignación/transferencia, **30/30 de hojas de vida en R2**, **21/21 de invitaciones** y **13/13 de catálogos**.
-- Dashboard de psicólogas: total, disponibles inmediatamente y pendientes con `updated_at` anterior a 12 meses; SUPERADMIN conserva total + recientes. Contratados queda pendiente de definir un estado.
+- Retest manual en navegador (2026-12-12): alta/edición, edad, género y profesión manual; invitaciones de actualización y registro guardan esos campos; formulario de registro presenta la carga opcional de CV; filtros de género/profesión, orden ascendente/descendente, actualizar tabla y dashboard SUPERADMIN funcionan. Se limpiaron los registros QA. Un PATCH de invitación devolvió 404 HTML con el servidor anterior; tras detenerlo, limpiar `.next` y reiniciarlo, respondió 200.
+- Dashboard psicóloga: total, disponibles inmediatamente y pendientes con `updated_at` anterior a 12 meses. Dashboard SUPERADMIN: total, sin asignar, psicólogas activas con distribución, invitaciones activas por vencer en 7 días y recientes; no agrega género ni contrataciones.
 - Pendiente de código: archivo/estados (requieren columnas nuevas con autorización).
 - Catálogos sembrados (`0005`): nivel_academico 5, disponibilidades 3, cargos 8, tags 6.
 - Diseño unificado: inputs, selects, textareas y botones comparten altura de 44px y radio; tablas pasan a tarjetas en móvil.
@@ -49,7 +52,8 @@ cmd /c npx wrangler d1 migrations apply talente-hub-db --local   # solo con auto
 cmd /c npx wrangler d1 migrations apply talente-hub-db --remote  # NUNCA sin autorización
 ```
 
-- Aplicadas en local: 0001–0008 el 2026-12-11. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban).
+- Aplicadas en local: 0001–0008 el 2026-12-11 y `0009_candidate_profile_fields.sql` con autorización del usuario. En remoto se aplicaron **0003, 0004, 0005 y 0006** el 2026-12-11 (0001/0002 ya estaban); 0009 sigue pendiente.
+- `0009_candidate_profile_fields.sql` añade género y profesión manual opcionales.
 - `0006` crea `ux_candidatos_email_propietario` sobre `lower(email), propietario_psicologa_fk` (NULL permite repetir en no asignados).
 - **Primer despliegue hecho** el 2026-12-11: Worker `talente-hub`, URL `https://talente-hub.simm.workers.dev`, `SETUP_SECRET` cargado. La D1 remota está limpia salvo el SUPERADMIN copiado de local (`ing.maldonadom@outlook.com`, misma contraseña); no hay aspirantes ni invitaciones.
 

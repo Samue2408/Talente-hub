@@ -19,7 +19,9 @@ type Props = {
   id: string;
   label: string;
   name: string;
+  manualName?: string;
   defaultValues?: CuocValue[];
+  defaultManualValue?: string | null;
   helpText?: string;
 };
 
@@ -31,8 +33,17 @@ function labelOf(item: CuocValue | Result) {
   return item.denominacion ? `${item.nombre} (${item.denominacion})` : item.nombre;
 }
 
-export default function CuocMultiSelect({ id, label, name, defaultValues = [], helpText }: Props) {
+export default function CuocMultiSelect({
+  id,
+  label,
+  name,
+  manualName,
+  defaultValues = [],
+  defaultManualValue = "",
+  helpText,
+}: Props) {
   const [selected, setSelected] = useState<CuocValue[]>(defaultValues);
+  const [manualProfession, setManualProfession] = useState(defaultManualValue ?? "");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [open, setOpen] = useState(false);
@@ -82,10 +93,22 @@ export default function CuocMultiSelect({ id, label, name, defaultValues = [], h
     setSelected((prev) => prev.filter((p) => p.codigo !== code));
   }
 
+  function addManualProfession() {
+    const value = query.trim();
+    if (!manualName || !value || value.length > 160 || manualProfession) return;
+    setManualProfession(value);
+    setQuery("");
+    setResults([]);
+    setOpen(false);
+  }
+
   return (
     <div ref={rootRef} className="min-w-0">
       <label htmlFor={id} className="ui-field-label">{label}</label>
       <input type="hidden" name={name} value={JSON.stringify(selected.map(({ codigo, denominacion }) => ({ codigo, denominacion: denominacion ?? null })))} />
+      {manualName && (
+        <input type="hidden" name={manualName} value={manualProfession} />
+      )}
       <div className="ui-field-control mt-1.5 flex-wrap gap-2 py-2">
         {selected.map((item) => (
           <span key={keyOf(item)} className="inline-flex max-w-full items-center gap-1 rounded-full bg-(--brand-soft) px-2.5 py-1 text-xs font-medium text-(--color-primary) ring-1 ring-inset ring-(--border)">
@@ -95,6 +118,19 @@ export default function CuocMultiSelect({ id, label, name, defaultValues = [], h
             </button>
           </span>
         ))}
+        {manualProfession && (
+          <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-(--surface-muted) px-2.5 py-1 text-xs font-medium text-(--foreground) ring-1 ring-inset ring-(--border)">
+            <span className="truncate">{manualProfession} (declarada)</span>
+            <button
+              type="button"
+              onClick={() => setManualProfession("")}
+              className="shrink-0 rounded-full p-0.5 text-(--muted) hover:bg-white/70 hover:text-(--foreground)"
+              aria-label={`Quitar profesión declarada ${manualProfession}`}
+            >
+              <IconsByName name="x" size={12} aria-hidden="true" />
+            </button>
+          </span>
+        )}
         <div className="relative min-w-[12rem] flex-1">
           <input
             id={id}
@@ -106,12 +142,19 @@ export default function CuocMultiSelect({ id, label, name, defaultValues = [], h
             className="w-full min-w-0 bg-transparent text-sm text-(--foreground) outline-none placeholder:text-(--muted)"
             autoComplete="off"
           />
-          {open && (query.trim().length >= 2) && (
+          {open && (
+            query.trim().length >= 2 ||
+            (manualName && query.trim().length > 0)
+          ) && (
             <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-full min-w-[18rem] overflow-auto rounded-(--control-radius) border border-(--border) bg-(--surface) py-1 shadow-lg">
-              {loading ? (
+              {query.trim().length < 2 ? (
+                <p className="px-3 py-2 text-sm text-(--muted)">
+                  Escribe al menos dos caracteres para buscar en CUOC.
+                </p>
+              ) : loading ? (
                 <p className="px-3 py-2 text-sm text-(--muted)">Buscando...</p>
               ) : results.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-(--muted)">No se encontraron profesiones.</p>
+                <p className="px-3 py-2 text-sm text-(--muted)">No se encontraron profesiones oficiales.</p>
               ) : (
                 results.map((r, idx) => {
                   const already = selected.some((p) => p.codigo === r.codigo);
@@ -133,6 +176,24 @@ export default function CuocMultiSelect({ id, label, name, defaultValues = [], h
                     </button>
                   );
                 })
+              )}
+              {manualName &&
+                !manualProfession &&
+                !loading &&
+                query.trim().length > 0 && (
+                <button
+                  type="button"
+                  disabled={!query.trim() || query.trim().length > 160}
+                  onClick={addManualProfession}
+                  className="flex w-full items-start border-t border-(--border) px-3 py-2 text-left text-sm font-medium text-(--color-tertiary) hover:bg-(--surface-muted) disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Usar “{query.trim()}” como profesión manual
+                </button>
+              )}
+              {manualName && query.trim().length > 160 && (
+                <p className="px-3 py-2 text-xs text-(--color-danger)">
+                  La profesión manual no puede superar 160 caracteres.
+                </p>
               )}
             </div>
           )}

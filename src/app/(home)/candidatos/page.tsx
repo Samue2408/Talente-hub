@@ -11,7 +11,7 @@ import RegistrationInvitationDialog from "./registration-invitation-dialog";
 const candidateColumns: CandidateColumn[] = [
   { key: "name", label: "Aspirante" },
   { key: "edad", label: "Edad" },
-  { key: "profesiones", label: "Profesiones (CUOC)" },
+  { key: "profesiones", label: "Profesiones" },
   { key: "cargos", label: "Cargos" },
   { key: "disponibilidad", label: "Disponibilidad" },
   { key: "referido_por", label: "Referido por" },

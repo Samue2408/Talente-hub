@@ -1,5 +1,10 @@
 import { hashToken } from "@/lib/auth/session";
-import { candidateListScope, type AuthContext } from "@/lib/auth/auth";
+import {
+  AuthorizationError,
+  candidateListScope,
+  type AuthContext,
+} from "@/lib/auth/auth";
+import type { CandidateGender } from "@/lib/candidate-profile";
 import { getDatabase } from "@/lib/db/client";
 import { candidateEmailTaken, catalogIdsExist } from "@/lib/db/candidates";
 import { resolveCuocSelections } from "@/lib/cuoc";
@@ -25,6 +30,8 @@ export type CandidateInvitation = {
 export type InvitationUpdateInput = {
   telefono: string;
   email: string;
+  genero: CandidateGender | null;
+  profesion_manual: string | null;
   nivel_academico_fk: number;
   disponibilidad_fk: number;
   cargos: number[];
@@ -36,6 +43,8 @@ export type RegistrationInvitationInput = {
   nombres: string;
   apellidos: string;
   fecha_nacimiento: string;
+  genero: CandidateGender | null;
+  profesion_manual: string | null;
   telefono: string;
   email: string;
   nivel_academico_fk: number;
@@ -55,6 +64,8 @@ export type InvitationFormCandidate = {
   has_cv: boolean;
   telefono: string;
   email: string;
+  genero: CandidateGender | null;
+  profesion_manual: string | null;
   nivel_academico_fk: number;
   disponibilidad_fk: number;
   cargos: number[];
@@ -356,6 +367,28 @@ export async function listAdminInvitations(
   }));
 }
 
+export async function countExpiringAdminInvitations(
+  auth: AuthContext,
+): Promise<number> {
+  if (auth.user.role !== "SUPERADMIN") {
+    throw new AuthorizationError(403, "Solo un administrador puede consultar este resumen");
+  }
+
+  const db = await getDatabase();
+  const result = await db
+    .prepare(`
+      SELECT COUNT(*) AS total
+      FROM invitaciones
+      WHERE estado = 'active'
+        AND used_at IS NULL
+        AND datetime(expires_at) > datetime('now')
+        AND datetime(expires_at) <= datetime('now', '+7 days')
+    `)
+    .first<{ total: number }>();
+
+  return result?.total ?? 0;
+}
+
 export async function reissueAdminInvitation(
   auth: AuthContext,
   invitationId: number,
@@ -543,6 +576,8 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
         c.apellidos,
         c.telefono,
         c.email,
+        c.genero,
+        c.profesion_manual,
         c.cv_object_key,
         c.nivel_academico_fk,
         c.disponibilidad_fk
@@ -564,6 +599,8 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       apellidos: string | null;
       telefono: string | null;
       email: string | null;
+      genero: CandidateGender | null;
+      profesion_manual: string | null;
       cv_object_key: string | null;
       nivel_academico_fk: number | null;
       disponibilidad_fk: number | null;
@@ -611,6 +648,8 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       has_cv: Boolean(row.cv_object_key),
       telefono: row.telefono ?? "",
       email: row.email ?? "",
+      genero: row.genero,
+      profesion_manual: row.profesion_manual,
       nivel_academico_fk: row.nivel_academico_fk ?? 0,
       disponibilidad_fk: row.disponibilidad_fk ?? 0,
       cargos: cargos.results.map((item) => item.id),
@@ -715,6 +754,8 @@ export async function completeInvitation(
         UPDATE candidatos SET
           telefono = ?,
           email = ?,
+          genero = ?,
+          profesion_manual = ?,
           nivel_academico_fk = ?,
           disponibilidad_fk = ?,
           updated_at = CURRENT_TIMESTAMP
@@ -723,6 +764,8 @@ export async function completeInvitation(
       .bind(
         input.telefono,
         email,
+        input.genero,
+        input.profesion_manual,
         input.nivel_academico_fk,
         input.disponibilidad_fk,
         row.candidate_id,
@@ -829,16 +872,18 @@ export async function completeRegistrationInvitation(
     const insert = await db
       .prepare(`
         INSERT INTO candidatos (
-          nombres, apellidos, fecha_nacimiento, telefono, email,
+          nombres, apellidos, fecha_nacimiento, genero, profesion_manual, telefono, email,
           nivel_academico_fk, disponibilidad_fk, referido_por,
           observacion_cand, notas, creado_por_usuario_fk, propietario_psicologa_fk,
           cv_object_key
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         input.nombres,
         input.apellidos,
         input.fecha_nacimiento,
+        input.genero,
+        input.profesion_manual,
         input.telefono,
         email,
         input.nivel_academico_fk,

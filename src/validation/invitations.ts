@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  candidateGenderSchema,
+  manualProfessionSchema,
+} from "@/validation/candidate-profile";
 
 const uniqueIds = z
   .array(z.number().int().positive())
@@ -32,6 +36,8 @@ export const createRegistrationInvitationSchema = z.object({
 export const invitationUpdateSchema = z.object({
   telefono: z.string().trim().min(1).max(40),
   email: z.string().trim().toLowerCase().email().max(160),
+  genero: candidateGenderSchema,
+  profesion_manual: manualProfessionSchema,
   nivel_academico_fk: z.number().int().positive(),
   disponibilidad_fk: z.number().int().positive(),
   cargos: uniqueIds,
@@ -43,6 +49,8 @@ export const invitationRegisterSchema = z.object({
   nombres: z.string().trim().min(1),
   apellidos: z.string().trim().min(1),
   fecha_nacimiento: z.iso.date(),
+  genero: candidateGenderSchema,
+  profesion_manual: manualProfessionSchema,
   telefono: z.string().trim().min(1).max(40),
   email: z.string().trim().toLowerCase().email().max(160),
   nivel_academico_fk: z.number().int().positive(),
