@@ -36,6 +36,7 @@ import {
   Trash2,
   UserRound,
   ListFilter,
+  RefreshCw,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -60,6 +61,7 @@ const iconMap = {
   'arrow-up': ArrowUp,
   'arrow-up-down': ArrowUpDown,
   'list-filter': ListFilter,
+  'refresh-cw': RefreshCw,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'calendar-days': CalendarDays,

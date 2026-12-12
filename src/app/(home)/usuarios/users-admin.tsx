@@ -9,6 +9,7 @@ import ModalHub from "@/components/modal-hub";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
+import TableRefreshButton from "@/components/table-refresh-button";
 import TableFilterSelect from "@/components/table-filter-select";
 
 type ManagedUser = {
@@ -230,6 +231,7 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
       <SurfaceCard
         title="Cuentas del equipo"
         description={loading ? "Cargando cuentas…" : `${users.length} ${users.length === 1 ? "cuenta" : "cuentas"}`}
+        action={<TableRefreshButton onRefresh={loadUsers} disabled={loading} />}
         padded={false}
       >
         <DataTable

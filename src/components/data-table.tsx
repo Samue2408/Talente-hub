@@ -163,31 +163,27 @@ export default function DataTable<Row>({
   const showPagination = isPaginated && sortedRows.length > pageSize;
   const showFooter = isPaginated && sortedRows.length > 0;
 
-  const hasToolbar = Boolean(getSearchText || filters || toolbarActions);
-
   return (
     <div>
-      {hasToolbar && (
-        <div className="px-4 pt-4 sm:px-5">
-          <FilterBar
-            searchId={searchId}
-            searchValue={search}
-            onSearchChange={
-              getSearchText
-                ? (value) => {
-                    setSearch(value);
-                    setPage(0);
-                  }
-                : undefined
-            }
-            searchPlaceholder={searchPlaceholder}
-            filters={filters}
-            actions={toolbarActions}
-          />
-        </div>
-      )}
+      <div className="px-4 pt-4 sm:px-5">
+        <FilterBar
+          searchId={searchId}
+          searchValue={search}
+          onSearchChange={
+            getSearchText
+              ? (value) => {
+                  setSearch(value);
+                  setPage(0);
+                }
+              : undefined
+          }
+          searchPlaceholder={searchPlaceholder}
+          filters={filters}
+          actions={toolbarActions}
+        />
+      </div>
 
-      <div className={hasToolbar ? "mt-4" : ""}>
+      <div className="mt-4">
         {loading ? (
           <StatusPanel icon="file-clock" title="Cargando registros…" />
         ) : error ? (
