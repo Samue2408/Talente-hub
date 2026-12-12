@@ -39,6 +39,7 @@ export default function Sidebar({ isSuperAdmin = false, user }: SidebarProps) {
     ...(isSuperAdmin
       ? [
           { name: "Catálogos", icon: "tag", link: "/catalogos" },
+          { name: "Invitaciones", icon: "mail", link: "/invitaciones" },
           { name: "Usuarios", icon: "user", link: "/usuarios" },
         ]
       : []),
