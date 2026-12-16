@@ -40,6 +40,7 @@ import {
   RefreshCw,
   Bell,
   LifeBuoy,
+  Settings,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -67,6 +68,7 @@ const iconMap = {
   'refresh-cw': RefreshCw,
   'bell': Bell,
   'life-buoy': LifeBuoy,
+  'settings': Settings,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'calendar-days': CalendarDays,

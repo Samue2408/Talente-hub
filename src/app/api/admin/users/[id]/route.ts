@@ -38,8 +38,14 @@ export async function PATCH(
   }
 
   try {
-    const updated = await setUserActive(userId, parsed.data.activo);
-    if (!updated) {
+    const result = await setUserActive(userId, parsed.data.activo);
+    if (!result.ok) {
+      if (result.reason === "last_superadmin") {
+        return NextResponse.json(
+          { error: "No se puede desactivar al único SUPERADMIN activo" },
+          { status: 409 },
+        );
+      }
       return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
     }
 

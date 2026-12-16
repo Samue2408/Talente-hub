@@ -1,1 +1,1 @@
-export const NOTIFICATIONS_UPDATED_EVENT = "talente-hub:notifications-updated";
+export const NOTIFICATIONS_UPDATED_EVENT = "talent-hub:notifications-updated";

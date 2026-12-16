@@ -9,6 +9,7 @@ export interface User {
   nombres: string;
   apellidos: string;
   email: string;
+  telefono: string | null;
   password_hash: string;
   rol_fk: number;
   activo: number;
@@ -23,6 +24,15 @@ export interface CreateUserInput {
   email: string;
   passwordHash: string;
   role: UserRole;
+  telefono?: string | null;
+  /** Cuentas temporales deben cambiar la contraseña en el primer ingreso. */
+  requirePasswordReset?: boolean;
+}
+
+export interface UpdateProfileInput {
+  nombres: string;
+  apellidos: string;
+  telefono: string | null;
 }
 
 export interface ManagedUser {
@@ -88,6 +98,7 @@ export async function getUserByEmail(
         u.nombres,
         u.apellidos,
         u.email,
+        u.telefono,
         u.password_hash,
         u.rol_fk,
         u.activo,
@@ -118,6 +129,7 @@ export async function getUserById(
         u.nombres,
         u.apellidos,
         u.email,
+        u.telefono,
         u.password_hash,
         u.rol_fk,
         u.activo,
@@ -163,17 +175,21 @@ export async function createUser(
         nombres,
         apellidos,
         email,
+        telefono,
         password_hash,
+        password_reset_required,
         rol_fk
       )
-      VALUES (?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `,
     )
     .bind(
       input.nombres.trim(),
       input.apellidos.trim(),
       input.email.trim().toLowerCase(),
+      input.telefono?.trim() || null,
       input.passwordHash,
+      input.requirePasswordReset ? 1 : 0,
       role.id,
     )
     .run();
@@ -181,12 +197,78 @@ export async function createUser(
   return result.meta.last_row_id;
 }
 
-export async function setUserActive(
+export async function updateUserProfile(
   userId: number,
-  activo: boolean,
+  input: UpdateProfileInput,
 ): Promise<boolean> {
   const { env: cloudflareEnv } = await getCloudflareContext();
   const env = cloudflareEnv as CloudflareEnv;
+  const result = await env.DB.prepare(
+    `
+      UPDATE usuarios
+      SET nombres = ?,
+        apellidos = ?,
+        telefono = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `,
+  )
+    .bind(
+      input.nombres.trim(),
+      input.apellidos.trim(),
+      input.telefono?.trim() || null,
+      userId,
+    )
+    .run();
+
+  return (result.meta.changes ?? 0) > 0;
+}
+
+export type SetUserActiveResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "last_superadmin" };
+
+export async function setUserActive(
+  userId: number,
+  activo: boolean,
+): Promise<SetUserActiveResult> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+
+  const target = await env.DB
+    .prepare(
+      `
+      SELECT u.id, u.activo, r.nombre AS rol_nombre
+      FROM usuarios u
+      INNER JOIN roles r ON r.id = u.rol_fk
+      WHERE u.id = ?
+      LIMIT 1
+    `,
+    )
+    .bind(userId)
+    .first<{ id: number; activo: number; rol_nombre: UserRole }>();
+
+  if (!target) {
+    return { ok: false, reason: "not_found" };
+  }
+
+  if (!activo && target.rol_nombre === "SUPERADMIN" && target.activo === 1) {
+    const activeAdmins = await env.DB
+      .prepare(
+        `
+        SELECT COUNT(*) AS total
+        FROM usuarios u
+        INNER JOIN roles r ON r.id = u.rol_fk
+        WHERE r.nombre = 'SUPERADMIN' AND u.activo = 1
+      `,
+      )
+      .first<{ total: number }>();
+
+    if ((activeAdmins?.total ?? 0) <= 1) {
+      return { ok: false, reason: "last_superadmin" };
+    }
+  }
+
   const statements = [
     env.DB.prepare(
       `
@@ -211,8 +293,8 @@ export async function setUserActive(
     );
   }
 
-  const [updateResult] = await env.DB.batch(statements);
-  return (updateResult.meta.changes ?? 0) > 0;
+  await env.DB.batch(statements);
+  return { ok: true };
 }
 
 export async function resetPsychologistPassword(
@@ -267,6 +349,37 @@ export async function completeForcedPasswordReset(
         password_reset_required = 0,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND password_reset_required = 1
+    `,
+    ).bind(passwordHash, userId),
+    env.DB.prepare(
+      `
+      UPDATE sesiones
+      SET revoked_at = CURRENT_TIMESTAMP
+      WHERE usuario_fk = ?
+        AND id != ?
+        AND revoked_at IS NULL
+    `,
+    ).bind(userId, currentSessionId),
+  ]);
+
+  return (updateResult.meta.changes ?? 0) > 0;
+}
+
+/** Cambio voluntario de contraseña: conserva la sesión actual y cierra las demás. */
+export async function changeOwnPassword(
+  userId: number,
+  currentSessionId: number,
+  passwordHash: string,
+): Promise<boolean> {
+  const { env: cloudflareEnv } = await getCloudflareContext();
+  const env = cloudflareEnv as CloudflareEnv;
+  const [updateResult] = await env.DB.batch([
+    env.DB.prepare(
+      `
+      UPDATE usuarios
+      SET password_hash = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
     `,
     ).bind(passwordHash, userId),
     env.DB.prepare(

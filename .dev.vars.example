@@ -1,0 +1,4 @@
+# Local development variables for Cloudflare/OpenNext.
+# Copy to .dev.vars and set real values locally. Do not commit .dev.vars.
+NEXTJS_ENV=development
+SETUP_SECRET=replace-with-a-long-random-secret

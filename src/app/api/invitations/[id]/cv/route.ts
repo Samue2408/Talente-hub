@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { hashToken } from "@/lib/auth/session";
+import { getClientIp } from "@/lib/auth/login";
+import {
+  isPublicActionRateLimited,
+  recordPublicActionAttempt,
+} from "@/lib/auth/login-rate-limit";
 import { getDatabase } from "@/lib/db/client";
 import {
   clearCandidateCvKey,
@@ -55,11 +60,20 @@ async function resolveActiveUpdateInvitation(token: string) {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const ip = getClientIp(request.headers);
+  if (await isPublicActionRateLimited("invitation-cv", ip)) {
+    return NextResponse.json(
+      { error: "Demasiados intentos. Inténtalo más tarde" },
+      { status: 429 },
+    );
+  }
+
   const { id: token } = await params;
   if (!token || token.length < 32 || token.length > 128) {
+    await recordPublicActionAttempt("invitation-cv", ip);
     return NextResponse.json({ error: "Enlace de invitación inválido" }, { status: 404 });
   }
 
@@ -95,13 +109,23 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const ip = getClientIp(request.headers);
+  if (await isPublicActionRateLimited("invitation-cv", ip)) {
+    return NextResponse.json(
+      { error: "Demasiados intentos. Inténtalo más tarde" },
+      { status: 429 },
+    );
+  }
+
   const { id: token } = await params;
   if (!token || token.length < 32 || token.length > 128) {
+    await recordPublicActionAttempt("invitation-cv", ip);
     return NextResponse.json({ error: "Enlace de invitación inválido" }, { status: 404 });
   }
 
   const invitation = await resolveActiveUpdateInvitation(token);
   if (!invitation.ok) {
+    await recordPublicActionAttempt("invitation-cv", ip);
     return NextResponse.json({ error: invitation.error }, { status: invitation.status });
   }
 
