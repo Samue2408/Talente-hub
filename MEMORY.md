@@ -37,12 +37,12 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Documento único por psicóloga (misma regla que correo): validación en app + índice único parcial `ux_candidatos_documento_propietario`. También se valida al transferir propietaria y en invitaciones.
 - Migración `0013_candidate_identity_location.sql`: columnas nullable con CHECK e índice; aplicada en local. Ficha muestra los datos; formularios con selects dependientes departamento→ciudad.
 - Verificado: tsc, build y pruebas locales de API (alta/edición, duplicado 409, ciudad inválida 400, número inválido 400, PPT normalizado, invitación actualización y registro). Datos de prueba borrados.
-- Worker Previews (ramas/PRs): no heredan bindings de producción. Se agregó bloque `previews` a `wrangler.jsonc` (D1 `DB`, R2 `CVS_BUCKET`, `IMAGES`, `WORKER_SELF_REFERENCE`) apuntando a los recursos reales; antes la Preview fallaba con 500 al tocar D1 (login incluido).
+- Worker Previews (ramas/PRs): no heredan bindings de producción. Bloque `previews` en `wrangler.jsonc` usa D1 aislada `talente-hub-db-preview` (`8987ef15-112a-4b31-ba7b-76a4694893c9`), clon de producción con datos copiados y `0013` aplicada; R2/`IMAGES`/`WORKER_SELF_REFERENCE` siguen apuntando a recursos reales. `wrangler.preview-migrations.jsonc` apunta a la D1 de preview para `npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`. Antes la Preview no tenía bindings (login 500).
 
 ## Operación / errores a evitar
 
 - Comandos: usar `cmd /c npm ...` (PowerShell bloquea shims). `next build` y `next dev` comparten `.next`.
-- D1 (con autorización): `cmd /c npx wrangler d1 migrations list|apply talente-hub-db --local|--remote`.
+- D1 (con autorización): `cmd /c npx wrangler d1 migrations list|apply talente-hub-db --local|--remote`. Migraciones de la D1 de preview: `cmd /c npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`.
 - Revisar auth local: Chrome headless + CDP y sesión temporal en D1 local (borrarla). En remoto solo datos temporales y limpieza verificada.
 - `src/app/page.tsx` es código muerto (`/` redirige a `/dashboard`). Si una ruta nueva da 404 con dev server activo, reiniciar y limpiar `.next`.
 - En dev local, R2: no usar `writeHttpMetadata` (POJO issue); servir con `arrayBuffer()` y `Content-Type` por extensión.
@@ -53,3 +53,4 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 2. Decidir retiro/limpieza del Worker legado `talente-hub`.
 3. Con autorización: aplicar `0013` en remoto (`wrangler d1 migrations apply talente-hub-db --remote`) antes de desplegar código que la use.
 4. Próximos de producto: dashboard avanzado/archivo-estados (requiere columnas/autorización), dominio propio y rotación de `SETUP_SECRET`.
+5. Al terminar pruebas en Preview: decidir si se conserva `talente-hub-db-preview` o se elimina (`wrangler d1 delete talente-hub-db-preview`) y se revierte el binding en `wrangler.jsonc`.

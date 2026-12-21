@@ -1,0 +1,12 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "talent-hub-preview-migrations",
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "talente-hub-db-preview",
+			"database_id": "8987ef15-112a-4b31-ba7b-76a4694893c9",
+			"migrations_dir": "migrations"
+		}
+	]
+}
