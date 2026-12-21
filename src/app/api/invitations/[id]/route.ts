@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/auth";
+import { getClientIp } from "@/lib/auth/login";
+import {
+  isPublicActionRateLimited,
+  recordPublicActionAttempt,
+} from "@/lib/auth/login-rate-limit";
 import {
   completeInvitation,
   completeRegistrationInvitation,
@@ -43,8 +48,17 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const ip = getClientIp(request.headers);
+  if (await isPublicActionRateLimited("invitation-submit", ip)) {
+    return NextResponse.json(
+      { error: "Demasiados intentos. Inténtalo más tarde" },
+      { status: 429 },
+    );
+  }
+
   const { id: token } = await params;
   if (!token || token.length < 32 || token.length > 128) {
+    await recordPublicActionAttempt("invitation-submit", ip);
     return NextResponse.json({ error: "Enlace de invitación inválido" }, { status: 404 });
   }
 
@@ -93,6 +107,7 @@ export async function PATCH(
 
   const lookup = await getInvitationForm(token);
   if (lookup.status !== "ok") {
+    await recordPublicActionAttempt("invitation-submit", ip);
     const status = lookup.status === "not_found" ? 404 : 410;
     return NextResponse.json({ error: "El enlace de invitación ya no está disponible" }, { status });
   }

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { hashPassword } from "@/lib/auth/password";
+import { getClientIp } from "@/lib/auth/login";
+import {
+  isPublicActionRateLimited,
+  recordPublicActionAttempt,
+} from "@/lib/auth/login-rate-limit";
 import {
   createUser,
   getUserByEmail,
@@ -39,11 +44,23 @@ function secretsMatch(provided: string | undefined, expected: string): boolean {
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request.headers);
+    if (await isPublicActionRateLimited("setup-admin", ip)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Demasiados intentos. Inténtalo más tarde",
+        },
+        { status: 429 },
+      );
+    }
+
     const { env } = await getCloudflareContext();
     const setupSecret = (env as CloudflareEnv & { SETUP_SECRET?: string })
       .SETUP_SECRET;
 
     if (!setupSecret) {
+      await recordPublicActionAttempt("setup-admin", ip);
       return NextResponse.json(
         {
           success: false,
@@ -66,6 +83,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as CreateAdminBody;
 
     if (!secretsMatch(body.setupSecret, setupSecret)) {
+      await recordPublicActionAttempt("setup-admin", ip);
       return NextResponse.json(
         {
           success: false,

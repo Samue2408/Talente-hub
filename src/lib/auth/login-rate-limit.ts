@@ -5,8 +5,18 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
 
-async function rateLimitKey(email: string, ip: string): Promise<string> {
-  return hashToken(`${email}|${ip}`);
+type RateLimitConfig = {
+  maxAttempts: number;
+  windowMs: number;
+};
+
+const DEFAULT_LIMIT: RateLimitConfig = {
+  maxAttempts: MAX_ATTEMPTS,
+  windowMs: WINDOW_MS,
+};
+
+async function rateLimitKey(scope: string, ...parts: string[]): Promise<string> {
+  return hashToken([scope, ...parts].join("|"));
 }
 
 async function getDb() {
@@ -14,13 +24,14 @@ async function getDb() {
   return (cloudflareEnv as CloudflareEnv).DB;
 }
 
-export async function isLoginRateLimited(
-  email: string,
-  ip: string,
+async function isRateLimited(
+  scope: string,
+  parts: string[],
+  config: RateLimitConfig = DEFAULT_LIMIT,
 ): Promise<boolean> {
   const db = await getDb();
-  const keyHash = await rateLimitKey(email, ip);
-  const windowStart = Date.now() - WINDOW_MS;
+  const keyHash = await rateLimitKey(scope, ...parts);
+  const windowStart = Date.now() - config.windowMs;
 
   const result = await db
     .prepare(
@@ -34,15 +45,15 @@ export async function isLoginRateLimited(
     .bind(keyHash, windowStart)
     .first<{ total: number }>();
 
-  return (result?.total ?? 0) >= MAX_ATTEMPTS;
+  return (result?.total ?? 0) >= config.maxAttempts;
 }
 
-export async function recordLoginFailure(
-  email: string,
-  ip: string,
+async function recordFailure(
+  scope: string,
+  parts: string[],
 ): Promise<void> {
   const db = await getDb();
-  const keyHash = await rateLimitKey(email, ip);
+  const keyHash = await rateLimitKey(scope, ...parts);
   const now = Date.now();
 
   await db
@@ -66,12 +77,9 @@ export async function recordLoginFailure(
     .run();
 }
 
-export async function clearLoginFailures(
-  email: string,
-  ip: string,
-): Promise<void> {
+async function clearFailures(scope: string, parts: string[]): Promise<void> {
   const db = await getDb();
-  const keyHash = await rateLimitKey(email, ip);
+  const keyHash = await rateLimitKey(scope, ...parts);
 
   await db
     .prepare(
@@ -82,4 +90,44 @@ export async function clearLoginFailures(
     )
     .bind(keyHash)
     .run();
+}
+
+export async function isLoginRateLimited(
+  email: string,
+  ip: string,
+): Promise<boolean> {
+  return isRateLimited("login", [email, ip]);
+}
+
+export async function recordLoginFailure(
+  email: string,
+  ip: string,
+): Promise<void> {
+  await recordFailure("login", [email, ip]);
+}
+
+export async function clearLoginFailures(
+  email: string,
+  ip: string,
+): Promise<void> {
+  await clearFailures("login", [email, ip]);
+}
+
+const PUBLIC_ACTION_LIMIT: RateLimitConfig = {
+  maxAttempts: 20,
+  windowMs: WINDOW_MS,
+};
+
+export async function isPublicActionRateLimited(
+  action: string,
+  ip: string,
+): Promise<boolean> {
+  return isRateLimited(`public:${action}`, [ip], PUBLIC_ACTION_LIMIT);
+}
+
+export async function recordPublicActionAttempt(
+  action: string,
+  ip: string,
+): Promise<void> {
+  await recordFailure(`public:${action}`, [ip]);
 }

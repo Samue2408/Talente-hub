@@ -79,14 +79,23 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           nombres: formData.get("nombres"),
           apellidos: formData.get("apellidos"),
           email: formData.get("email"),
-          password: formData.get("password"),
+          telefono: formData.get("telefono") || null,
         }),
       });
-      const data = (await response.json()) as ApiError;
+      const data = (await response.json()) as { temporaryPassword?: string } & ApiError;
       if (!response.ok) throw new Error(data.error ?? "No se pudo crear el usuario");
+      if (!data.temporaryPassword) {
+        throw new Error("No se pudo obtener la contraseña temporal");
+      }
       form.reset();
       setCreateOpen(false);
-      setNotice("Cuenta de psicóloga creada.");
+      setResetCredentials({
+        name: `${String(formData.get("nombres") ?? "").trim()} ${String(formData.get("apellidos") ?? "").trim()}`.trim(),
+        password: data.temporaryPassword,
+      });
+      setCopiedTemporaryPassword(false);
+      setCopyPasswordError("");
+      setNotice("Cuenta creada. Comparte la contraseña temporal por un canal seguro; deberá cambiarla al iniciar sesión.");
       await loadUsers();
     } catch (createError) {
       setActionError(createError instanceof Error ? createError.message : "Error inesperado");
@@ -356,7 +365,10 @@ export default function UsersAdmin({ currentUserId }: { currentUserId: number })
           <InputsHub id="nombres" name="nombres" label="Nombres" required maxLength={100} autoComplete="given-name" />
           <InputsHub id="apellidos" name="apellidos" label="Apellidos" required maxLength={100} autoComplete="family-name" />
           <InputsHub id="email" name="email" label="Correo electrónico" icon="user" type="email" required maxLength={254} autoComplete="email" />
-          <InputsHub id="password" name="password" label="Contraseña inicial" icon="lock" type="password" showPasswordToggle required minLength={8} maxLength={128} autoComplete="new-password" />
+          <InputsHub id="telefono" name="telefono" label="Teléfono (opcional)" icon="phone" type="tel" maxLength={20} autoComplete="tel" />
+          <p className="text-xs text-(--muted)">
+            Se generará una contraseña temporal que deberá cambiar en su primer ingreso.
+          </p>
           <div className="flex justify-end gap-2 pt-2">
             <ButtonsHub variant="ghost" onClick={() => setCreateOpen(false)}>
               Cancelar

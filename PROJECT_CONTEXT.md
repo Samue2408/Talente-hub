@@ -129,36 +129,20 @@ La arquitectura del proyecto utiliza:
 - Cloudflare D1 como base de datos.
 - Cloudflare R2 para documentos privados.
 
-## 9. Estado conocido del proyecto
+﻿## 9. Estado conocido del proyecto
 
-Este apartado es una referencia histórica y debe contrastarse con el repositorio actual antes de continuar.
+Este apartado es una referencia histórica. Contrastar siempre con el código, las migraciones y `MEMORY.md` antes de continuar.
 
-### Funcionalidades implementadas y probadas por el usuario
-- Inicio de sesión.
-- Autenticación y sesiones.
-- Protección de rutas privadas.
-- Administración de usuarios PSICOLOGA desde SUPERADMIN.
-- Creación, listado, activación y desactivación de usuarios.
+### Verificado en código/auditoría (2026-12-15)
+- Implementado: login/sesiones/rate limit, protección de rutas, admin de psicólogas, CRUD/listado/ficha/edición de aspirantes, búsqueda/filtros/paginación/edad, género opcional, profesión manual + CUOC, asignación/transferencia (SUPERADMIN), CV en R2, invitaciones (actualización/registro, revocación/reemisión), dashboard por rol, catálogos CRUD, notificaciones, soporte y restablecimiento forzado de contraseña.
+- Migraciones `0001`–`0011` aplicadas en local y remoto (verificado 2026-12-15). No modificar migraciones aplicadas; nuevas migraciones requieren autorización.
+- Producción activa: Worker `talent-hub` (`https://talent-hub.simm.workers.dev`). Existe además un Worker legado `talente-hub` con build viejo (no usar). D1/R2 conservan nombres `talente-*`.
+- Pendientes operativos: cargar `SETUP_SECRET` en Worker `talent-hub` y desplegar cron `talent-hub-notification-expiry` (requiere autorización). Remoto contiene datos reales; no asumir BD limpia.
 
-### Cambios técnicos realizados
-- Migración `0001_initial.sql`: estructura inicial de la aplicación.
-- Migración `0002_auth_and_ownership.sql`: autenticación y campo de creador.
-- Migración `0003_login_rate_limits.sql`: limitación de intentos de inicio de sesión. Aplicada localmente por el usuario.
-- Migración `0004_candidate_ownership.sql`: agrega `propietario_psicologa_fk`, nullable, con FK e índice. En el último estado reportado estaba creada, pero pendiente de aplicación local.
+### Pendientes de producto (no implementar sin autorización cuando aplique)
+- Archivo/estados de candidato (p. ej. archivado/contratado): requiere definición y columnas nuevas autorizadas.
+- Dashboard avanzado adicional y dominio propio/rotación de secretos según operación.
 
-La migración 0004 no debe aplicarse automáticamente. Primero verificar su estado.
-
-### Módulos pendientes o por verificar
-- Listado funcional de candidatos con datos reales.
-- Creación y edición de candidatos.
-- Visualización del perfil.
-- Archivo de candidatos.
-- Asignación y transferencia.
-- Invitaciones.
-- Gestión de hojas de vida en R2.
-- Dashboard con indicadores reales.
-
-El último trabajo solicitado a otro agente fue implementar el listado y la creación de candidatos respetando el modelo actual. No se dispone todavía de un resultado confirmado de esa tarea. Verificar el código antes de asumir su estado.
 
 ## 10. Criterios de diseño
 

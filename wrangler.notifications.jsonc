@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "talente-hub-notification-expiry",
+  "name": "talent-hub-notification-expiry",
   "main": "src/workers/notification-expiration.ts",
   "compatibility_date": "2026-12-12",
   "upload_source_maps": true,

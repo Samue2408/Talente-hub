@@ -26,7 +26,7 @@ export default function RootLayout({
 	return (
 		<html lang="es" suppressHydrationWarning>
 			<head>
-				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
+				<link rel="icon" href="/favicon.ico" sizes="any" />
 			</head>
 			<body className={`${poppins.variable} ${inter.variable} antialiased`}>
 				<ThemeProvider>{children}</ThemeProvider>

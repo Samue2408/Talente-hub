@@ -26,7 +26,7 @@ function isInternalNotificationPath(path: string): boolean {
   if (/[\u0000-\u001f]/.test(path)) return false;
 
   try {
-    return new URL(path, "https://talente-hub.invalid").origin === "https://talente-hub.invalid";
+    return new URL(path, "https://talent-hub.invalid").origin === "https://talent-hub.invalid";
   } catch {
     return false;
   }
