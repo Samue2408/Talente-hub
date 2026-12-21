@@ -8,6 +8,11 @@ import PageHeader from "@/components/page-header";
 import SurfaceCard from "@/components/surface-card";
 import { assertCandidateAccess, requirePageAuth } from "@/lib/auth/auth";
 import { getAge } from "@/lib/date";
+import {
+  getCityName,
+  getDepartmentName,
+  getDocumentTypeLabel,
+} from "@/lib/candidate-catalogs";
 import { getCandidateDetail, listActivePsychologists } from "@/lib/db/candidates";
 import { listCandidateInvitations } from "@/lib/db/invitations";
 import CandidateCvManager from "./candidate-cv-manager";
@@ -174,6 +179,13 @@ export default async function CandidateDetailPage({
         <div className="space-y-5">
           <SurfaceCard title="Datos personales">
             <dl className="grid gap-4 sm:grid-cols-2">
+              <Field label="Tipo de documento">
+                {getDocumentTypeLabel(candidate.tipo_documento) ||
+                  candidate.tipo_documento || <span className="text-(--muted)">—</span>}
+              </Field>
+              <Field label="Número de documento">
+                {candidate.numero_documento || <span className="text-(--muted)">—</span>}
+              </Field>
               <Field label="Fecha de nacimiento">
                 {formatDateOnly(candidate.fecha_nacimiento)}
               </Field>
@@ -184,6 +196,14 @@ export default async function CandidateDetailPage({
               </Field>
               <Field label="Género">
                 {candidate.genero || <span className="text-(--muted)">—</span>}
+              </Field>
+              <Field label="Departamento de residencia">
+                {getDepartmentName(candidate.departamento_codigo) ||
+                  candidate.departamento_codigo || <span className="text-(--muted)">—</span>}
+              </Field>
+              <Field label="Ciudad de residencia">
+                {getCityName(candidate.departamento_codigo, candidate.ciudad_codigo) ||
+                  candidate.ciudad_codigo || <span className="text-(--muted)">—</span>}
               </Field>
               <Field label="Teléfono">
                 <a

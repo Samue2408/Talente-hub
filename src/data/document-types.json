@@ -1,0 +1,32 @@
+{
+  "documentTypes": [
+    {
+      "code": "CC",
+      "label": "Cédula de ciudadanía",
+      "format": "digits",
+      "minLength": 6,
+      "maxLength": 11
+    },
+    {
+      "code": "TI",
+      "label": "Tarjeta de identidad",
+      "format": "digits",
+      "minLength": 6,
+      "maxLength": 11
+    },
+    {
+      "code": "CE",
+      "label": "Cédula de extranjería",
+      "format": "alphanumeric",
+      "minLength": 6,
+      "maxLength": 20
+    },
+    {
+      "code": "PPT",
+      "label": "Permiso por Protección Temporal",
+      "format": "alphanumeric",
+      "minLength": 6,
+      "maxLength": 20
+    }
+  ]
+}

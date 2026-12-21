@@ -4,6 +4,7 @@ import {
   type AuthContext,
 } from "@/lib/auth/auth";
 import type { CandidateGender } from "@/lib/candidate-profile";
+import type { DocumentTypeCode } from "@/lib/candidate-catalogs";
 import { getDatabase } from "@/lib/db/client";
 import { resolveCuocSelections } from "@/lib/cuoc";
 
@@ -68,6 +69,10 @@ export type CandidateCuocItem = {
 export type CreateCandidateInput = {
   nombres: string;
   apellidos: string;
+  tipo_documento: DocumentTypeCode;
+  numero_documento: string;
+  departamento_codigo: string;
+  ciudad_codigo: string;
   fecha_nacimiento: string;
   genero: CandidateGender | null;
   profesion_manual: string | null;
@@ -90,6 +95,10 @@ export type CandidateDetail = {
   id: number;
   nombres: string;
   apellidos: string;
+  tipo_documento: DocumentTypeCode | null;
+  numero_documento: string | null;
+  departamento_codigo: string | null;
+  ciudad_codigo: string | null;
   fecha_nacimiento: string;
   genero: CandidateGender | null;
   profesion_manual: string | null;
@@ -249,6 +258,36 @@ export async function candidateEmailTaken(
   return Boolean(result);
 }
 
+export async function candidateDocumentTaken(
+  db: D1Database,
+  tipoDocumento: string,
+  numeroDocumento: string,
+  ownerId: number | null,
+  excludeId?: number,
+): Promise<boolean> {
+  const conditions = ["tipo_documento = ?", "numero_documento = ?"];
+  const params: (string | number)[] = [tipoDocumento, numeroDocumento.trim().toUpperCase()];
+
+  if (ownerId === null) {
+    conditions.push("propietario_psicologa_fk IS NULL");
+  } else {
+    conditions.push("propietario_psicologa_fk = ?");
+    params.push(ownerId);
+  }
+
+  if (excludeId !== undefined) {
+    conditions.push("id != ?");
+    params.push(excludeId);
+  }
+
+  const result = await db
+    .prepare(`SELECT id FROM candidatos WHERE ${conditions.join(" AND ")} LIMIT 1`)
+    .bind(...params)
+    .first<{ id: number }>();
+
+  return Boolean(result);
+}
+
 async function assertCatalogSelections(
   db: D1Database,
   input: UpdateCandidateInput,
@@ -311,11 +350,28 @@ export async function createCandidate(
     );
   }
 
+  if (
+    await candidateDocumentTaken(
+      db,
+      input.tipo_documento,
+      input.numero_documento,
+      ownerId,
+    )
+  ) {
+    throw new CandidateConflictError(
+      "Ya existe un aspirante con ese documento para esta psicóloga",
+    );
+  }
+
   const statements = [
     db.prepare(`
       INSERT INTO candidatos (
         nombres,
         apellidos,
+        tipo_documento,
+        numero_documento,
+        departamento_codigo,
+        ciudad_codigo,
         fecha_nacimiento,
         genero,
         profesion_manual,
@@ -328,10 +384,14 @@ export async function createCandidate(
         notas,
         creado_por_usuario_fk,
         propietario_psicologa_fk
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       input.nombres,
       input.apellidos,
+      input.tipo_documento,
+      input.numero_documento,
+      input.departamento_codigo,
+      input.ciudad_codigo,
       input.fecha_nacimiento,
       input.genero,
       input.profesion_manual,
@@ -403,6 +463,20 @@ export async function updateCandidate(
     );
   }
 
+  if (
+    await candidateDocumentTaken(
+      db,
+      input.tipo_documento,
+      input.numero_documento,
+      existing.propietario_psicologa_fk,
+      candidateId,
+    )
+  ) {
+    throw new CandidateConflictError(
+      "Ya existe un aspirante con ese documento para esta psicóloga",
+    );
+  }
+
   const { cargoIds, tagIds, profesiones } = await assertCatalogSelections(db, input);
 
   const statements = [
@@ -410,6 +484,10 @@ export async function updateCandidate(
       UPDATE candidatos SET
         nombres = ?,
         apellidos = ?,
+        tipo_documento = ?,
+        numero_documento = ?,
+        departamento_codigo = ?,
+        ciudad_codigo = ?,
         fecha_nacimiento = ?,
         genero = ?,
         profesion_manual = ?,
@@ -425,6 +503,10 @@ export async function updateCandidate(
     `).bind(
       input.nombres,
       input.apellidos,
+      input.tipo_documento,
+      input.numero_documento,
+      input.departamento_codigo,
+      input.ciudad_codigo,
       input.fecha_nacimiento,
       input.genero,
       input.profesion_manual,
@@ -474,9 +556,16 @@ export async function updateCandidateOwner(
 
   const db = await getDatabase();
   const candidate = await db
-    .prepare("SELECT id, email FROM candidatos WHERE id = ? LIMIT 1")
+    .prepare(
+      "SELECT id, email, tipo_documento, numero_documento FROM candidatos WHERE id = ? LIMIT 1",
+    )
     .bind(candidateId)
-    .first<{ id: number; email: string }>();
+    .first<{
+      id: number;
+      email: string;
+      tipo_documento: string | null;
+      numero_documento: string | null;
+    }>();
 
   if (!candidate) return false;
 
@@ -504,6 +593,22 @@ export async function updateCandidateOwner(
   if (await candidateEmailTaken(db, candidate.email, ownerId, candidateId)) {
     throw new CandidateConflictError(
       "Esa psicóloga ya tiene un aspirante con este correo",
+    );
+  }
+
+  if (
+    candidate.tipo_documento &&
+    candidate.numero_documento &&
+    (await candidateDocumentTaken(
+      db,
+      candidate.tipo_documento,
+      candidate.numero_documento,
+      ownerId,
+      candidateId,
+    ))
+  ) {
+    throw new CandidateConflictError(
+      "Esa psicóloga ya tiene un aspirante con este documento",
     );
   }
 
@@ -582,6 +687,10 @@ export async function getCandidateDetail(
         c.id,
         c.nombres,
         c.apellidos,
+        c.tipo_documento,
+        c.numero_documento,
+        c.departamento_codigo,
+        c.ciudad_codigo,
         c.fecha_nacimiento,
         c.genero,
         c.profesion_manual,

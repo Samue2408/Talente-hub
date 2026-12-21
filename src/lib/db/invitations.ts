@@ -5,8 +5,13 @@ import {
   type AuthContext,
 } from "@/lib/auth/auth";
 import type { CandidateGender } from "@/lib/candidate-profile";
+import type { DocumentTypeCode } from "@/lib/candidate-catalogs";
 import { getDatabase } from "@/lib/db/client";
-import { candidateEmailTaken, catalogIdsExist } from "@/lib/db/candidates";
+import {
+  candidateDocumentTaken,
+  candidateEmailTaken,
+  catalogIdsExist,
+} from "@/lib/db/candidates";
 import { invitationCompletedNotificationStatement } from "@/lib/db/notification-jobs";
 import { resolveCuocSelections } from "@/lib/cuoc";
 
@@ -29,6 +34,10 @@ export type CandidateInvitation = {
 };
 
 export type InvitationUpdateInput = {
+  tipo_documento: DocumentTypeCode;
+  numero_documento: string;
+  departamento_codigo: string;
+  ciudad_codigo: string;
   telefono: string;
   email: string;
   genero: CandidateGender | null;
@@ -43,6 +52,10 @@ export type InvitationUpdateInput = {
 export type RegistrationInvitationInput = {
   nombres: string;
   apellidos: string;
+  tipo_documento: DocumentTypeCode;
+  numero_documento: string;
+  departamento_codigo: string;
+  ciudad_codigo: string;
   fecha_nacimiento: string;
   genero: CandidateGender | null;
   profesion_manual: string | null;
@@ -63,6 +76,10 @@ export type InvitationFormCandidate = {
   nombres: string;
   apellidos: string;
   has_cv: boolean;
+  tipo_documento: DocumentTypeCode | null;
+  numero_documento: string | null;
+  departamento_codigo: string | null;
+  ciudad_codigo: string | null;
   telefono: string;
   email: string;
   genero: CandidateGender | null;
@@ -575,6 +592,10 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
         c.id AS candidate_id,
         c.nombres,
         c.apellidos,
+        c.tipo_documento,
+        c.numero_documento,
+        c.departamento_codigo,
+        c.ciudad_codigo,
         c.telefono,
         c.email,
         c.genero,
@@ -598,6 +619,10 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       candidate_id: number | null;
       nombres: string | null;
       apellidos: string | null;
+      tipo_documento: DocumentTypeCode | null;
+      numero_documento: string | null;
+      departamento_codigo: string | null;
+      ciudad_codigo: string | null;
       telefono: string | null;
       email: string | null;
       genero: CandidateGender | null;
@@ -647,6 +672,10 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       nombres: row.nombres ?? "",
       apellidos: row.apellidos ?? "",
       has_cv: Boolean(row.cv_object_key),
+      tipo_documento: row.tipo_documento,
+      numero_documento: row.numero_documento,
+      departamento_codigo: row.departamento_codigo,
+      ciudad_codigo: row.ciudad_codigo,
       telefono: row.telefono ?? "",
       email: row.email ?? "",
       genero: row.genero,
@@ -727,6 +756,20 @@ export async function completeInvitation(
     );
   }
 
+  if (
+    await candidateDocumentTaken(
+      db,
+      input.tipo_documento,
+      input.numero_documento,
+      row.propietario_psicologa_fk,
+      row.candidate_id,
+    )
+  ) {
+    throw new InvitationConflictError(
+      "Ya existe un aspirante con ese documento para esta psicóloga",
+    );
+  }
+
   // El token se consume antes de escribir para que dos envíos simultáneos
   // no puedan reutilizar el mismo enlace.
   const claim = await db
@@ -753,6 +796,10 @@ export async function completeInvitation(
     db
       .prepare(`
         UPDATE candidatos SET
+          tipo_documento = ?,
+          numero_documento = ?,
+          departamento_codigo = ?,
+          ciudad_codigo = ?,
           telefono = ?,
           email = ?,
           genero = ?,
@@ -763,6 +810,10 @@ export async function completeInvitation(
         WHERE id = ?
       `)
       .bind(
+        input.tipo_documento,
+        input.numero_documento,
+        input.departamento_codigo,
+        input.ciudad_codigo,
         input.telefono,
         email,
         input.genero,
@@ -855,6 +906,14 @@ export async function completeRegistrationInvitation(
     throw new InvitationConflictError("Ya existe un aspirante con ese correo para esta psicóloga");
   }
 
+  if (
+    await candidateDocumentTaken(db, input.tipo_documento, input.numero_documento, ownerId)
+  ) {
+    throw new InvitationConflictError(
+      "Ya existe un aspirante con ese documento para esta psicóloga",
+    );
+  }
+
   const claim = await db
     .prepare(`
       UPDATE invitaciones
@@ -874,15 +933,20 @@ export async function completeRegistrationInvitation(
     const insert = await db
       .prepare(`
         INSERT INTO candidatos (
-          nombres, apellidos, fecha_nacimiento, genero, profesion_manual, telefono, email,
+          nombres, apellidos, tipo_documento, numero_documento, departamento_codigo, ciudad_codigo,
+          fecha_nacimiento, genero, profesion_manual, telefono, email,
           nivel_academico_fk, disponibilidad_fk, referido_por,
           observacion_cand, notas, creado_por_usuario_fk, propietario_psicologa_fk,
           cv_object_key
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         input.nombres,
         input.apellidos,
+        input.tipo_documento,
+        input.numero_documento,
+        input.departamento_codigo,
+        input.ciudad_codigo,
         input.fecha_nacimiento,
         input.genero,
         input.profesion_manual,

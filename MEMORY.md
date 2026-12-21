@@ -7,7 +7,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Flujos implementados: login/sesiones/rate limit, admin de psicólogas, aspirantes (lista/filtros/paginación/edad/ficha/edición), CUOC + profesión manual, género opcional, asignación/transferencia (SUPERADMIN), CV en R2, invitaciones (actualización/registro, revocar/reemitir), dashboard por rol, catálogos CRUD, notificaciones, soporte y restablecimiento forzado de contraseña.
-- Migraciones `0001`–`0011`: aplicadas en **local y remoto** (verificado 2026-12-15). `0006` garantiza correo único por propietaria (`NULL` permite repetidos en no asignados).
+- Migraciones `0001`–`0012`: aplicadas en **local y remoto**. `0013`: aplicada solo en **local** (pendiente en remoto). `0006` garantiza correo único por propietaria (`NULL` permite repetidos en no asignados).
 - Producción: Worker activo `talent-hub` (`https://talent-hub.simm.workers.dev`, deploy manual). Worker legado `talente-hub` aún existe con build viejo; no usarlo. D1/R2 conservan nombre `talente-*` (`talente-hub-db`, `talente-hub-cvs`). `SETUP_SECRET` existe en `talente-hub` legado; falta confirmarlo/cargarlo en `talent-hub` (requiere autorización).
 - Worker cron `talent-hub-notification-expiry` (13:00 UTC / 08:00 CO) existe en código/config pero **no está desplegado**.
 - Remoto tiene datos reales (usuarios/aspirantes/invitaciones); no asumir que está limpio.
@@ -28,12 +28,21 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Tooling: `eslint.config.mjs` migrado a flat config de `eslint-config-next@16`; agregado `.dev.vars.example`. `tsc --noEmit` y `npm run build` pasan. README ya no es el starter genérico.
 - Configuración: nueva ruta `/configuracion` (editar nombres/apellidos/teléfono; correo solo lectura) y cambio voluntario de contraseña con verificación de la actual (`/api/me/profile`, `/api/me/password`). Acceso desde el bloque de perfil del sidebar (avatar/nombre), no como ítem de módulo. Al crear psicólogas se genera contraseña temporal que se muestra una vez y se fuerza su cambio en el primer ingreso.
 - Navegación: sidebar reorganizado en secciones, manteniendo fondo `--brand` en tema claro y `--surface` en oscuro; estados activo/hover respetan la paleta. Perfil inferior abre Configuración y el menú móvil conserva el desplegable.
-- Migración `0012_user_profile_phone.sql` creada (columna `usuarios.telefono`, nullable). **Pendiente de aplicar**; no se ejecutó en local ni en remoto.
+- Migración `0012_user_profile_phone.sql` creada (columna `usuarios.telefono`, nullable). Aplicada en local y remoto.
+
+## Rama actual: feat/candidate-document-location (sobre fix/audit-remediation)
+
+- Aspirante: `tipo_documento` (CC/TI/CE/PPT), `numero_documento`, `departamento_codigo` y `ciudad_codigo` (DANE). Obligatorios al crear/editar y en invitaciones (registro y actualización).
+- Catálogos JSON: `src/data/document-types.json`, `src/data/colombia.json` (33 departamentos, 1.122 municipios DANE) y helpers en `src/lib/candidate-catalogs.ts`. Reglas: CC/TI solo dígitos 6–11; CE/PPT alfanumérico 6–20 (mayúsculas, guiones intermedios); ciudad debe pertenecer al departamento.
+- Documento único por psicóloga (misma regla que correo): validación en app + índice único parcial `ux_candidatos_documento_propietario`. También se valida al transferir propietaria y en invitaciones.
+- Migración `0013_candidate_identity_location.sql`: columnas nullable con CHECK e índice; aplicada en local. Ficha muestra los datos; formularios con selects dependientes departamento→ciudad.
+- Verificado: tsc, build y pruebas locales de API (alta/edición, duplicado 409, ciudad inválida 400, número inválido 400, PPT normalizado, invitación actualización y registro). Datos de prueba borrados.
+- Worker Previews (ramas/PRs): no heredan bindings de producción. Bloque `previews` en `wrangler.jsonc` usa D1 aislada `talente-hub-db-preview` (`8987ef15-112a-4b31-ba7b-76a4694893c9`), clon de producción con datos copiados y `0013` aplicada; R2/`IMAGES`/`WORKER_SELF_REFERENCE` siguen apuntando a recursos reales. `wrangler.preview-migrations.jsonc` apunta a la D1 de preview para `npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`. Antes la Preview no tenía bindings (login 500).
 
 ## Operación / errores a evitar
 
 - Comandos: usar `cmd /c npm ...` (PowerShell bloquea shims). `next build` y `next dev` comparten `.next`.
-- D1 (con autorización): `cmd /c npx wrangler d1 migrations list|apply talente-hub-db --local|--remote`.
+- D1 (con autorización): `cmd /c npx wrangler d1 migrations list|apply talente-hub-db --local|--remote`. Migraciones de la D1 de preview: `cmd /c npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`.
 - Revisar auth local: Chrome headless + CDP y sesión temporal en D1 local (borrarla). En remoto solo datos temporales y limpieza verificada.
 - `src/app/page.tsx` es código muerto (`/` redirige a `/dashboard`). Si una ruta nueva da 404 con dev server activo, reiniciar y limpiar `.next`.
 - En dev local, R2: no usar `writeHttpMetadata` (POJO issue); servir con `arrayBuffer()` y `Content-Type` por extensión.
@@ -42,5 +51,6 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 1. Con autorización: cargar `SETUP_SECRET` en Worker `talent-hub`, desplegar app y desplegar cron `talent-hub-notification-expiry`.
 2. Decidir retiro/limpieza del Worker legado `talente-hub`.
-3. Aplicar migración `0012` en local (`wrangler d1 migrations apply talente-hub-db --local`) y validar manualmente configuración + creación de psicólogas; remoto solo con autorización.
+3. Con autorización: aplicar `0013` en remoto (`wrangler d1 migrations apply talente-hub-db --remote`) antes de desplegar código que la use.
 4. Próximos de producto: dashboard avanzado/archivo-estados (requiere columnas/autorización), dominio propio y rotación de `SETUP_SECRET`.
+5. Al terminar pruebas en Preview: decidir si se conserva `talente-hub-db-preview` o se elimina (`wrangler d1 delete talente-hub-db-preview`) y se revierte el binding en `wrangler.jsonc`.

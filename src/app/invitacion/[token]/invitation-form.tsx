@@ -9,6 +9,12 @@ import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
 import TextareasHub from "@/components/textareas-hub";
 import { CANDIDATE_GENDER_OPTIONS } from "@/lib/candidate-profile";
+import {
+  DEPARTMENT_OPTIONS,
+  DOCUMENT_TYPE_OPTIONS,
+  getCitiesByDepartment,
+  validateDocumentNumber,
+} from "@/lib/candidate-catalogs";
 import type { InvitationFormCandidate } from "@/lib/db/invitations";
 
 type InvitationFormProps = {
@@ -35,8 +41,16 @@ export default function InvitationForm({
   const [error, setError] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [cvMessage, setCvMessage] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState(
+    candidate?.departamento_codigo ?? "",
+  );
+  const [selectedCity, setSelectedCity] = useState(candidate?.ciudad_codigo ?? "");
   const cvInputRef = useRef<HTMLInputElement>(null);
   const isRegister = mode === "register";
+  const cityOptions = getCitiesByDepartment(selectedDepartment).map((city) => ({
+    value: city.code,
+    label: city.name,
+  }));
   const cvHelpText = isRegister
     ? "Se guardará al enviar el registro."
     : candidate?.has_cv
@@ -58,8 +72,21 @@ export default function InvitationForm({
     const formData = new FormData(event.currentTarget);
 
     try {
+      const tipoDocumento = String(formData.get("tipo_documento") ?? "");
+      const numeroDocumento = String(formData.get("numero_documento") ?? "").trim();
+      const documentError = validateDocumentNumber(tipoDocumento, numeroDocumento);
+      if (documentError) throw new Error(documentError);
+
+      const identityFields = {
+        tipo_documento: tipoDocumento,
+        numero_documento: numeroDocumento,
+        departamento_codigo: String(formData.get("departamento_codigo") ?? ""),
+        ciudad_codigo: String(formData.get("ciudad_codigo") ?? ""),
+      };
+
       const payload = isRegister
         ? {
+            ...identityFields,
             nombres: String(formData.get("nombres") ?? ""),
             apellidos: String(formData.get("apellidos") ?? ""),
             fecha_nacimiento: String(formData.get("fecha_nacimiento") ?? ""),
@@ -77,6 +104,7 @@ export default function InvitationForm({
             profesiones_cuoc: JSON.parse(String(formData.get("profesiones_cuoc") ?? "[]") || "[]"),
           }
         : {
+            ...identityFields,
             telefono: String(formData.get("telefono") ?? ""),
             email: String(formData.get("email") ?? ""),
             genero: String(formData.get("genero") ?? "") || null,
@@ -180,6 +208,47 @@ export default function InvitationForm({
             />
           </>
         )}
+        <SelectsHub
+          id="tipo_documento"
+          label="Tipo de documento"
+          name="tipo_documento"
+          options={DOCUMENT_TYPE_OPTIONS}
+          required
+          defaultValue={candidate?.tipo_documento ?? ""}
+        />
+        <InputsHub
+          id="numero_documento"
+          label="Número de documento"
+          name="numero_documento"
+          required
+          autoComplete="off"
+          defaultValue={candidate?.numero_documento ?? undefined}
+        />
+        <SelectsHub
+          id="departamento_codigo"
+          label="Departamento de residencia"
+          name="departamento_codigo"
+          options={DEPARTMENT_OPTIONS}
+          required
+          value={selectedDepartment}
+          onChange={(event) => {
+            setSelectedDepartment(event.target.value);
+            setSelectedCity("");
+          }}
+        />
+        <SelectsHub
+          id="ciudad_codigo"
+          label="Ciudad de residencia"
+          name="ciudad_codigo"
+          options={cityOptions}
+          required
+          value={selectedCity}
+          onChange={(event) => setSelectedCity(event.target.value)}
+          disabled={!selectedDepartment}
+          placeholder={
+            selectedDepartment ? "Selecciona una ciudad" : "Selecciona primero el departamento"
+          }
+        />
         <InputsHub
           id="telefono"
           label="Teléfono"
