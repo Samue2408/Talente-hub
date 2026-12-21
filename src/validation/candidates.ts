@@ -1,7 +1,12 @@
 import { z } from "zod";
 import {
   candidateGenderSchema,
+  cityCodeSchema,
+  departmentCodeSchema,
+  documentNumberSchema,
+  documentTypeSchema,
   manualProfessionSchema,
+  refineCandidateIdentity,
 } from "@/validation/candidate-profile";
 
 const optionalText = z
@@ -30,9 +35,13 @@ const emailSchema = z
   .toLowerCase()
   .email();
 
-export const createCandidateSchema = z.object({
+const candidateBaseSchema = z.object({
   nombres: z.string().trim().min(1),
   apellidos: z.string().trim().min(1),
+  tipo_documento: documentTypeSchema,
+  numero_documento: documentNumberSchema,
+  departamento_codigo: departmentCodeSchema,
+  ciudad_codigo: cityCodeSchema,
   fecha_nacimiento: z.iso.date(),
   genero: candidateGenderSchema,
   profesion_manual: manualProfessionSchema,
@@ -46,12 +55,15 @@ export const createCandidateSchema = z.object({
   cargos: uniqueIds,
   tags: uniqueIds,
   profesiones_cuoc: cuocSelections,
-  propietario_psicologa_fk: z.number().int().positive().nullable().optional(),
 });
 
-export const updateCandidateSchema = createCandidateSchema.omit({
-  propietario_psicologa_fk: true,
-});
+export const createCandidateSchema = refineCandidateIdentity(
+  candidateBaseSchema.extend({
+    propietario_psicologa_fk: z.number().int().positive().nullable().optional(),
+  }),
+);
+
+export const updateCandidateSchema = refineCandidateIdentity(candidateBaseSchema);
 
 export const updateCandidateOwnerSchema = z.object({
   propietario_psicologa_fk: z.number().int().positive().nullable(),

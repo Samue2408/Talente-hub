@@ -10,6 +10,12 @@ import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
 import TextareasHub from "@/components/textareas-hub";
 import { CANDIDATE_GENDER_OPTIONS } from "@/lib/candidate-profile";
+import {
+  DEPARTMENT_OPTIONS,
+  DOCUMENT_TYPE_OPTIONS,
+  getCitiesByDepartment,
+  validateDocumentNumber,
+} from "@/lib/candidate-catalogs";
 import type { CandidateDetail } from "@/lib/db/candidates";
 
 type CandidateFormProps = {
@@ -44,6 +50,14 @@ export default function CandidateForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [selectedCv, setSelectedCv] = useState<File | null>(null);
+  const [selectedDepartment, setSelectedDepartment] = useState(
+    candidate?.departamento_codigo ?? "",
+  );
+  const [selectedCity, setSelectedCity] = useState(candidate?.ciudad_codigo ?? "");
+  const cityOptions = getCitiesByDepartment(selectedDepartment).map((city) => ({
+    value: city.code,
+    label: city.name,
+  }));
   const isEdit = mode === "edit" && candidate !== undefined;
   const cvHelpText = !isEdit
     ? "Se cargará al crear el aspirante."
@@ -63,8 +77,13 @@ export default function CandidateForm({
     const form = event.currentTarget;
     const formData = new FormData(form);
     const ownerValue = String(formData.get("propietario_psicologa_fk") ?? "");
+    const tipoDocumento = String(formData.get("tipo_documento") ?? "");
+    const numeroDocumento = String(formData.get("numero_documento") ?? "").trim();
 
     try {
+      const documentError = validateDocumentNumber(tipoDocumento, numeroDocumento);
+      if (documentError) throw new Error(documentError);
+
       const endpoint = isEdit ? `/api/candidates/${candidate.id}` : "/api/candidates";
       const response = await fetch(endpoint, {
         method: isEdit ? "PATCH" : "POST",
@@ -72,6 +91,10 @@ export default function CandidateForm({
         body: JSON.stringify({
           nombres: String(formData.get("nombres") ?? ""),
           apellidos: String(formData.get("apellidos") ?? ""),
+          tipo_documento: tipoDocumento,
+          numero_documento: numeroDocumento,
+          departamento_codigo: String(formData.get("departamento_codigo") ?? ""),
+          ciudad_codigo: String(formData.get("ciudad_codigo") ?? ""),
           fecha_nacimiento: String(formData.get("fecha_nacimiento") ?? ""),
           genero: String(formData.get("genero") ?? "") || null,
           profesion_manual: String(formData.get("profesion_manual") ?? "") || null,
@@ -162,6 +185,22 @@ export default function CandidateForm({
           autoComplete="family-name"
           defaultValue={candidate?.apellidos}
         />
+        <SelectsHub
+          id="tipo_documento"
+          label="Tipo de documento"
+          name="tipo_documento"
+          options={DOCUMENT_TYPE_OPTIONS}
+          required
+          defaultValue={candidate?.tipo_documento ?? ""}
+        />
+        <InputsHub
+          id="numero_documento"
+          label="Número de documento"
+          name="numero_documento"
+          required
+          autoComplete="off"
+          defaultValue={candidate?.numero_documento ?? undefined}
+        />
         <InputsHub
           id="fecha_nacimiento"
           label="Fecha de nacimiento"
@@ -196,6 +235,31 @@ export default function CandidateForm({
           required
           autoComplete="email"
           defaultValue={candidate?.email}
+        />
+        <SelectsHub
+          id="departamento_codigo"
+          label="Departamento de residencia"
+          name="departamento_codigo"
+          options={DEPARTMENT_OPTIONS}
+          required
+          value={selectedDepartment}
+          onChange={(event) => {
+            setSelectedDepartment(event.target.value);
+            setSelectedCity("");
+          }}
+        />
+        <SelectsHub
+          id="ciudad_codigo"
+          label="Ciudad de residencia"
+          name="ciudad_codigo"
+          options={cityOptions}
+          required
+          value={selectedCity}
+          onChange={(event) => setSelectedCity(event.target.value)}
+          disabled={!selectedDepartment}
+          placeholder={
+            selectedDepartment ? "Selecciona una ciudad" : "Selecciona primero el departamento"
+          }
         />
         <InputsHub
           id="referido_por"
