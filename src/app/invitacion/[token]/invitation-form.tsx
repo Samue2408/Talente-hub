@@ -1,9 +1,10 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useRef, useState } from "react";
+import { FormEvent, useState } from "react";
 import ButtonsHub from "@/components/buttons-hub";
 import CheckboxesHub from "@/components/checkboxes-hub";
 import CuocMultiSelect from "@/components/cuoc-multi-select";
+import CvUploadHub from "@/components/cv-upload-hub";
 import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
@@ -43,7 +44,6 @@ export default function InvitationForm({
     candidate?.departamento_codigo ?? "",
   );
   const [selectedCity, setSelectedCity] = useState(candidate?.ciudad_codigo ?? "");
-  const cvInputRef = useRef<HTMLInputElement>(null);
   const isRegister = mode === "register";
   const cityOptions = getCitiesByDepartment(selectedDepartment).map((city) => ({
     value: city.code,
@@ -54,12 +54,6 @@ export default function InvitationForm({
     : candidate?.has_cv
       ? "Si adjuntas otra, reemplazará la actual al guardar tus datos."
       : "Se guardará al enviar el formulario.";
-
-  function chooseCv(event: ChangeEvent<HTMLInputElement>) {
-    setCvMessage("");
-    setError("");
-    setCvFile(event.target.files?.[0] ?? null);
-  }
 
   async function submitUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -312,45 +306,22 @@ export default function InvitationForm({
             helpText="Puedes seleccionar varios cargos."
           />
         </div>
-        <div className="sm:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
-          {!isRegister && candidate?.has_cv && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-(--foreground)">
-                Ya tienes una hoja de vida guardada.
-              </p>
-              <ButtonsHub
-                href={`/api/invitations/${token}/cv`}
-                download
-                variant="secondary"
-                icon="file-text"
-              >
-                Descargar actual
-              </ButtonsHub>
-            </div>
-          )}
-          {!isRegister && candidate && !candidate.has_cv && (
-            <p className="mb-3 text-sm text-(--muted)">
-              Aún no tienes una hoja de vida cargada.
-            </p>
-          )}
-          <p className="mb-2 text-xs font-medium text-(--foreground)">
-            Súbela sin certificados y procura que tenga máximo 2 páginas.
-          </p>
-          <label className="block">
-            <span className="ui-field-label">Hoja de vida (opcional)</span>
-            <input
-              ref={cvInputRef}
-              type="file"
-              name="cv"
-              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              onChange={chooseCv}
-              className="ui-field-control mt-1.5"
-            />
-          </label>
-          <p className="mt-2 text-xs text-(--muted)">
-            PDF, DOC o DOCX. Máximo 10 MB. {cvHelpText}
-          </p>
-          {cvFile && <p className="mt-2 text-xs text-(--foreground)">Archivo seleccionado: {cvFile.name}</p>}
+        <div className="sm:col-span-2">
+          <CvUploadHub
+            id="cv"
+            name="cv"
+            value={cvFile}
+            onChange={setCvFile}
+            existing={
+              !isRegister && candidate?.has_cv
+                ? {
+                    text: "Ya tienes una hoja de vida guardada",
+                    downloadHref: `/api/invitations/${token}/cv`,
+                  }
+                : null
+            }
+            helpText={cvHelpText}
+          />
         </div>
       </div>
 
