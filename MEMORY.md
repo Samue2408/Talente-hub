@@ -41,6 +41,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 ## Operación / errores a evitar
 
+- Limpieza de producción (2026-12-21, autorizada): se borraron los aspirantes 2–4 (con cargos/tags/CUOC), invitaciones 2–5 y los 2 CVs de R2 anteriores a hoy; se conservan usuarios y las invitaciones 6–8 creadas hoy. Backup temporal (SQL + CVs) en `%TEMP%\opencode\backup-talente-hub-2026-12-21`; borrarlo al confirmar que no se necesita.
 - Comandos: usar `cmd /c npm ...` (PowerShell bloquea shims). `next build` y `next dev` comparten `.next`.
 - D1 (con autorización): `cmd /c npx wrangler d1 migrations list|apply talente-hub-db --local|--remote`. Migraciones de la D1 de preview: `cmd /c npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`.
 - Revisar auth local: Chrome headless + CDP y sesión temporal en D1 local (borrarla). En remoto solo datos temporales y limpieza verificada.
