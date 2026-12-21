@@ -367,6 +367,9 @@ export default function CandidateForm({
               Este aspirante aún no tiene una hoja de vida cargada.
             </p>
           )}
+          <p className="mb-2 text-xs font-medium text-(--foreground)">
+            Súbela sin certificados y procura que tenga máximo 2 páginas.
+          </p>
           <label className="block">
             <span className="ui-field-label">Hoja de vida (opcional)</span>
             <input

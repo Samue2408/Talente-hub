@@ -37,6 +37,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Documento único por psicóloga (misma regla que correo): validación en app + índice único parcial `ux_candidatos_documento_propietario`. También se valida al transferir propietaria y en invitaciones.
 - Migración `0013_candidate_identity_location.sql`: columnas nullable con CHECK e índice; aplicada en local. Ficha muestra los datos; formularios con selects dependientes departamento→ciudad.
 - Verificado: tsc, build y pruebas locales de API (alta/edición, duplicado 409, ciudad inválida 400, número inválido 400, PPT normalizado, invitación actualización y registro). Datos de prueba borrados.
+- Invitación pública: sin campo ni catálogo de etiquetas (las asigna la psicóloga); al actualizar se conservan las etiquetas existentes y al registrarse el aspirante queda sin etiquetas. Ayuda de CV: "Súbela sin certificados y procura que tenga máximo 2 páginas" (invitación, formulario interno y gestor de CV).
 - Worker Previews (ramas/PRs): no heredan bindings de producción. Bloque `previews` en `wrangler.jsonc` usa D1 aislada `talente-hub-db-preview` (`8987ef15-112a-4b31-ba7b-76a4694893c9`), clon de producción con datos copiados y `0013` aplicada; R2/`IMAGES`/`WORKER_SELF_REFERENCE` siguen apuntando a recursos reales. `wrangler.preview-migrations.jsonc` apunta a la D1 de preview para `npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`. Antes la Preview no tenía bindings (login 500).
 
 ## Operación / errores a evitar

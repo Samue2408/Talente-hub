@@ -45,7 +45,6 @@ export type InvitationUpdateInput = {
   nivel_academico_fk: number;
   disponibilidad_fk: number;
   cargos: number[];
-  tags: number[];
   profesiones_cuoc?: Array<{ codigo: string; denominacion?: string | null }>;
 };
 
@@ -67,7 +66,6 @@ export type RegistrationInvitationInput = {
   observacion_cand: string | null;
   notas: string | null;
   cargos: number[];
-  tags: number[];
   profesiones_cuoc?: Array<{ codigo: string; denominacion?: string | null }>;
 };
 
@@ -87,7 +85,6 @@ export type InvitationFormCandidate = {
   nivel_academico_fk: number;
   disponibilidad_fk: number;
   cargos: number[];
-  tags: number[];
   profesiones_cuoc: Array<{ codigo: string; nombre: string; denominacion: string | null }>;
 };
 
@@ -648,13 +645,9 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
 
   if (!row.candidate_id) return { status: "not_found" };
 
-  const [cargos, tags, profesiones] = await Promise.all([
+  const [cargos, profesiones] = await Promise.all([
     db
       .prepare("SELECT cargo_fk AS id FROM candidatos_cargo WHERE candidato_fk = ?")
-      .bind(row.candidate_id)
-      .all<{ id: number }>(),
-    db
-      .prepare("SELECT tag_fk AS id FROM candidatos_tag WHERE candidato_fk = ?")
       .bind(row.candidate_id)
       .all<{ id: number }>(),
     db
@@ -683,25 +676,22 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       nivel_academico_fk: row.nivel_academico_fk ?? 0,
       disponibilidad_fk: row.disponibilidad_fk ?? 0,
       cargos: cargos.results.map((item) => item.id),
-      tags: tags.results.map((item) => item.id),
       profesiones_cuoc: profesiones.results.map((p) => ({ codigo: p.codigo, nombre: p.nombre, denominacion: p.denominacion ?? null })),
     },
   };
 }
 
-async function assertInvitationCatalogs(db: D1Database, input: { nivel_academico_fk: number; disponibilidad_fk: number; cargos: number[]; tags: number[] }) {
+async function assertInvitationCatalogs(db: D1Database, input: { nivel_academico_fk: number; disponibilidad_fk: number; cargos: number[] }) {
   const cargoIds = [...new Set(input.cargos)];
-  const tagIds = [...new Set(input.tags)];
-  const [validLevel, validAvailability, validJobs, validTags] = await Promise.all([
+  const [validLevel, validAvailability, validJobs] = await Promise.all([
     catalogIdsExist(db, "nivel_academico", [input.nivel_academico_fk]),
     catalogIdsExist(db, "disponibilidades", [input.disponibilidad_fk]),
     catalogIdsExist(db, "cargos", cargoIds),
-    catalogIdsExist(db, "tags", tagIds),
   ]);
-  if (!validLevel || !validAvailability || !validJobs || !validTags) {
+  if (!validLevel || !validAvailability || !validJobs) {
     throw new InvitationReferenceError("Uno o más valores seleccionados ya no son válidos");
   }
-  return { cargoIds, tagIds };
+  return { cargoIds };
 }
 
 export async function completeInvitation(
@@ -740,7 +730,7 @@ export async function completeInvitation(
   if (row.tipo !== INVITATION_TYPE_UPDATE) throw new InvitationUnavailableError("unavailable");
   if (stateOf(row) !== "active") throw new InvitationUnavailableError("unavailable");
 
-  const { cargoIds, tagIds } = await assertInvitationCatalogs(db, input);
+  const { cargoIds } = await assertInvitationCatalogs(db, input);
 
   const email = input.email.trim().toLowerCase();
   if (
@@ -828,12 +818,6 @@ export async function completeInvitation(
         .prepare("INSERT INTO candidatos_cargo (candidato_fk, cargo_fk) VALUES (?, ?)")
         .bind(row.candidate_id, cargoId),
     ),
-    db.prepare("DELETE FROM candidatos_tag WHERE candidato_fk = ?").bind(row.candidate_id),
-    ...tagIds.map((tagId) =>
-      db
-        .prepare("INSERT INTO candidatos_tag (candidato_fk, tag_fk) VALUES (?, ?)")
-        .bind(row.candidate_id, tagId),
-    ),
     db.prepare("DELETE FROM candidatos_cuoc WHERE candidato_fk = ?").bind(row.candidate_id),
     ...profesiones.map((prof) =>
       db
@@ -886,7 +870,7 @@ export async function completeRegistrationInvitation(
   if (row.tipo !== INVITATION_TYPE_REGISTER) throw new InvitationUnavailableError("unavailable");
   if (stateOf(row) !== "active") throw new InvitationUnavailableError("unavailable");
 
-  const { cargoIds, tagIds } = await assertInvitationCatalogs(db, input);
+  const { cargoIds } = await assertInvitationCatalogs(db, input);
   const profesiones = resolveCuocSelections(input.profesiones_cuoc ?? []);
   const requestedCuoc = [...new Set((input.profesiones_cuoc ?? []).map((p) => String(p.codigo ?? "").trim()).filter(Boolean))];
   if (requestedCuoc.length !== profesiones.length) {
@@ -972,9 +956,6 @@ export async function completeRegistrationInvitation(
       db.prepare("UPDATE invitaciones SET candidato_fk = ? WHERE id = ?").bind(candidateId, row.id),
       ...cargoIds.map((cargoId) =>
         db.prepare("INSERT INTO candidatos_cargo (candidato_fk, cargo_fk) VALUES (?, ?)").bind(candidateId, cargoId),
-      ),
-      ...tagIds.map((tagId) =>
-        db.prepare("INSERT INTO candidatos_tag (candidato_fk, tag_fk) VALUES (?, ?)").bind(candidateId, tagId),
       ),
       ...profesiones.map((prof) =>
         db

@@ -166,6 +166,9 @@ export default function CandidateCvManager({
         </div>
 
         <p className="text-xs text-(--muted)">
+          Súbela sin certificados y procura que tenga máximo 2 páginas.
+        </p>
+        <p className="text-xs text-(--muted)">
           PDF, DOC o DOCX · máximo 10 MB. El archivo se guarda de forma privada.
         </p>
       </form>

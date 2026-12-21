@@ -91,7 +91,6 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
                 nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
                 disponibilidades={toOptions(catalogs.disponibilidades)}
                 cargos={toOptions(catalogs.cargos)}
-                tags={toOptions(catalogs.tags)}
               />
             </SurfaceCard>
           </>
@@ -110,7 +109,6 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
                 nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
                 disponibilidades={toOptions(catalogs.disponibilidades)}
                 cargos={toOptions(catalogs.cargos)}
-                tags={toOptions(catalogs.tags)}
               />
             </SurfaceCard>
           </>

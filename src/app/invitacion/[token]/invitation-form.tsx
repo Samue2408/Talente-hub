@@ -24,7 +24,6 @@ type InvitationFormProps = {
   nivelesAcademicos: SelectHubOption[];
   disponibilidades: SelectHubOption[];
   cargos: SelectHubOption[];
-  tags: SelectHubOption[];
 };
 
 export default function InvitationForm({
@@ -34,7 +33,6 @@ export default function InvitationForm({
   nivelesAcademicos,
   disponibilidades,
   cargos,
-  tags,
 }: InvitationFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -100,7 +98,6 @@ export default function InvitationForm({
             observacion_cand: null,
             notas: null,
             cargos: formData.getAll("cargos").map(Number),
-            tags: formData.getAll("tags").map(Number),
             profesiones_cuoc: JSON.parse(String(formData.get("profesiones_cuoc") ?? "[]") || "[]"),
           }
         : {
@@ -112,7 +109,6 @@ export default function InvitationForm({
             nivel_academico_fk: Number(formData.get("nivel_academico_fk")),
             disponibilidad_fk: Number(formData.get("disponibilidad_fk")),
             cargos: formData.getAll("cargos").map(Number),
-            tags: formData.getAll("tags").map(Number),
             profesiones_cuoc: JSON.parse(String(formData.get("profesiones_cuoc") ?? "[]") || "[]"),
           };
 
@@ -204,7 +200,6 @@ export default function InvitationForm({
               options={CANDIDATE_GENDER_OPTIONS}
               placeholder="No especificado"
               defaultValue=""
-              helpText="Dato opcional."
             />
           </>
         )}
@@ -266,7 +261,6 @@ export default function InvitationForm({
             options={CANDIDATE_GENDER_OPTIONS}
             placeholder="No especificado"
             defaultValue={candidate?.genero ?? ""}
-            helpText="Dato opcional."
           />
         )}
         <InputsHub
@@ -318,17 +312,6 @@ export default function InvitationForm({
             helpText="Puedes seleccionar varios cargos."
           />
         </div>
-        <div className="sm:col-span-2">
-          <CheckboxesHub
-            id="tags"
-            label="Etiquetas"
-            name="tags"
-            options={tags}
-            defaultValues={candidate?.tags.map(String) ?? []}
-            helpText="Puedes seleccionar varias etiquetas."
-          />
-        </div>
-
         <div className="sm:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
           {!isRegister && candidate?.has_cv && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -350,6 +333,9 @@ export default function InvitationForm({
               Aún no tienes una hoja de vida cargada.
             </p>
           )}
+          <p className="mb-2 text-xs font-medium text-(--foreground)">
+            Súbela sin certificados y procura que tenga máximo 2 páginas.
+          </p>
           <label className="block">
             <span className="ui-field-label">Hoja de vida (opcional)</span>
             <input
