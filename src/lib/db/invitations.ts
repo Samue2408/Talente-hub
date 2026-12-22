@@ -12,18 +12,33 @@ import {
   candidateEmailTaken,
   catalogIdsExist,
 } from "@/lib/db/candidates";
-import { invitationCompletedNotificationStatement } from "@/lib/db/notification-jobs";
+import {
+  invitationCompletedNotificationStatement,
+  openInvitationCompletedNotificationStatement,
+} from "@/lib/db/notification-jobs";
 import { resolveCuocSelections } from "@/lib/cuoc";
 
 const INVITATION_TYPE_UPDATE = "Actualizacion";
 const INVITATION_TYPE_REGISTER = "Invitacion";
+const INVITATION_TYPE_OPEN_REGISTER = "RegistroAbierto";
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Fecha centinela para `expires_at` (NOT NULL) cuando un enlace abierto no
+ * vence. `sin_vencimiento = 1` es la fuente de verdad en consultas y UI.
+ */
+export const INVITATION_NO_EXPIRATION_AT = "9999-12-31T23:59:59.999Z";
 
 export const INVITATION_EXPIRATION_DAYS = [7, 14, 30] as const;
 export type InvitationExpirationDays =
   (typeof INVITATION_EXPIRATION_DAYS)[number];
 
-export type InvitationState = "active" | "used" | "revoked" | "expired";
+export type InvitationState =
+  | "active"
+  | "used"
+  | "revoked"
+  | "expired"
+  | "inactive"
+  | "exhausted";
 
 export type CandidateInvitation = {
   id: number;
@@ -91,6 +106,26 @@ export type InvitationFormCandidate = {
 export type RegistrationInvitationForm = {
   kind: "register";
   propietario_psicologa_fk: number | null;
+  /** `true` cuando el token pertenece a un enlace abierto reutilizable. */
+  openLink: boolean;
+};
+
+export type OpenInvitationRegistration = {
+  candidate_id: number;
+  nombre: string;
+  email: string | null;
+  fecha: string;
+};
+
+export type OpenRegistrationInvitation = {
+  id: number;
+  tipo: typeof INVITATION_TYPE_OPEN_REGISTER;
+  estado: "active";
+  expires_at: string;
+  sin_vencimiento: boolean;
+  max_usos: number;
+  usos: number;
+  propietario_psicologa_fk: number | null;
 };
 
 export type RegistrationInvitationListItem = {
@@ -107,6 +142,10 @@ export type AdminInvitationListItem = {
   estado: InvitationState;
   expires_at: string;
   used_at: string | null;
+  sin_vencimiento: boolean;
+  max_usos: number | null;
+  usos: number;
+  registrados: OpenInvitationRegistration[];
   creado_por_nombre: string | null;
   propietario_psicologa_fk: number | null;
   propietario_nombre: string | null;
@@ -163,13 +202,41 @@ type InvitationStateRow = {
   estado: string;
   expires_at: string;
   used_at: string | null;
+  tipo?: string;
+  max_usos?: number | null;
+  usos?: number;
+  sin_vencimiento?: number | null;
 };
 
 function stateOf(row: InvitationStateRow, now = Date.now()): InvitationState {
+  if (row.tipo === INVITATION_TYPE_OPEN_REGISTER) {
+    if (row.estado === "revoked") return "revoked";
+    if (row.estado !== "active") return "inactive";
+    if (!row.sin_vencimiento && Date.parse(row.expires_at) <= now) return "expired";
+    if (row.max_usos != null && (row.usos ?? 0) >= row.max_usos) return "exhausted";
+    return "active";
+  }
+
   if (row.used_at !== null || row.estado === "used") return "used";
   if (row.estado === "revoked") return "revoked";
   if (Date.parse(row.expires_at) <= now) return "expired";
   return "active";
+}
+
+/**
+ * Alcance de gestión de enlaces abiertos: SUPERADMIN ve todos; PSICOLOGA
+ * solo los que creó. El filtro se aplica en SQL.
+ */
+function managedInvitationWhere(
+  auth: AuthContext,
+  alias = "",
+): { sql: string; params: (string | number)[] } {
+  if (auth.user.role === "SUPERADMIN") return { sql: "1 = 1", params: [] };
+  if (auth.user.role === "PSICOLOGA") {
+    const prefix = alias ? `${alias}.` : "";
+    return { sql: `${prefix}creado_por_usuario_fk = ?`, params: [auth.user.id] };
+  }
+  throw new InvitationUnavailableError("unavailable");
 }
 
 function generateInvitationToken(): string {
@@ -297,6 +364,170 @@ export async function createRegistrationInvitation(
   };
 }
 
+export async function createOpenRegistrationInvitation(
+  auth: AuthContext,
+  input: {
+    maxUsos: number;
+    expiresInDays: InvitationExpirationDays | null;
+    propietario_psicologa_fk?: number | null;
+  },
+): Promise<{ token: string; invitation: OpenRegistrationInvitation }> {
+  const db = await getDatabase();
+  let ownerId: number | null = null;
+
+  if (auth.user.role === "PSICOLOGA") {
+    ownerId = auth.user.id;
+  } else if (auth.user.role === "SUPERADMIN") {
+    ownerId = input.propietario_psicologa_fk ?? null;
+    if (ownerId !== null) {
+      const ok = await assertActivePsychologistOwner(db, ownerId);
+      if (!ok) {
+        throw new InvitationReferenceError(
+          "La propietaria seleccionada no es una psicóloga activa",
+        );
+      }
+    }
+  } else {
+    throw new InvitationUnavailableError("unavailable");
+  }
+
+  const token = generateInvitationToken();
+  const tokenHash = await hashToken(token);
+  const sinVencimiento = input.expiresInDays === null;
+  const expiresAt = input.expiresInDays === null
+    ? INVITATION_NO_EXPIRATION_AT
+    : new Date(Date.now() + input.expiresInDays * DAY_MS).toISOString();
+
+  const result = await db
+    .prepare(`
+      INSERT INTO invitaciones (
+        candidato_fk, token_hash, estado, tipo, expires_at, creado_por_usuario_fk,
+        propietario_psicologa_fk, max_usos, usos, sin_vencimiento
+      ) VALUES (NULL, ?, 'active', ?, ?, ?, ?, ?, 0, ?)
+    `)
+    .bind(
+      tokenHash,
+      INVITATION_TYPE_OPEN_REGISTER,
+      expiresAt,
+      auth.user.id,
+      ownerId,
+      input.maxUsos,
+      sinVencimiento ? 1 : 0,
+    )
+    .run();
+
+  const invitationId = result.meta.last_row_id;
+  if (!invitationId) throw new Error("No se pudo recuperar el ID de la invitación");
+
+  return {
+    token,
+    invitation: {
+      id: invitationId,
+      tipo: INVITATION_TYPE_OPEN_REGISTER,
+      estado: "active",
+      expires_at: expiresAt,
+      sin_vencimiento: sinVencimiento,
+      max_usos: input.maxUsos,
+      usos: 0,
+      propietario_psicologa_fk: ownerId,
+    },
+  };
+}
+
+export async function deactivateOpenInvitation(
+  auth: AuthContext,
+  invitationId: number,
+): Promise<boolean> {
+  const db = await getDatabase();
+  const scope = managedInvitationWhere(auth);
+  const result = await db
+    .prepare(`
+      UPDATE invitaciones
+      SET estado = 'inactive'
+      WHERE id = ? AND tipo = ? AND estado = 'active' AND ${scope.sql}
+    `)
+    .bind(invitationId, INVITATION_TYPE_OPEN_REGISTER, ...scope.params)
+    .run();
+
+  return (result.meta.changes ?? 0) === 1;
+}
+
+export async function activateOpenInvitation(
+  auth: AuthContext,
+  invitationId: number,
+  config: { maxUsos: number; expiresInDays: InvitationExpirationDays | null },
+): Promise<{ expiresAt: string; sinVencimiento: boolean; maxUsos: number }> {
+  const db = await getDatabase();
+  const scope = managedInvitationWhere(auth);
+  const current = await db
+    .prepare(`
+      SELECT id, estado, usos
+      FROM invitaciones
+      WHERE id = ? AND tipo = ? AND ${scope.sql}
+      LIMIT 1
+    `)
+    .bind(invitationId, INVITATION_TYPE_OPEN_REGISTER, ...scope.params)
+    .first<{ id: number; estado: string; usos: number }>();
+
+  if (!current) throw new InvitationUnavailableError("not_found");
+  if (current.estado === "revoked") {
+    throw new InvitationConflictError("El enlace fue revocado y no se puede reactivar.");
+  }
+
+  const used = current.usos ?? 0;
+  if (config.maxUsos <= used) {
+    throw new InvitationConflictError(
+      `El límite debe ser mayor que los registros ya realizados (${used}).`,
+    );
+  }
+
+  const sinVencimiento = config.expiresInDays === null;
+  const expiresAt = config.expiresInDays === null
+    ? INVITATION_NO_EXPIRATION_AT
+    : new Date(Date.now() + config.expiresInDays * DAY_MS).toISOString();
+
+  await db
+    .prepare(`
+      UPDATE invitaciones
+      SET estado = 'active', max_usos = ?, expires_at = ?, sin_vencimiento = ?
+      WHERE id = ? AND tipo = ?
+    `)
+    .bind(
+      config.maxUsos,
+      expiresAt,
+      sinVencimiento ? 1 : 0,
+      invitationId,
+      INVITATION_TYPE_OPEN_REGISTER,
+    )
+    .run();
+
+  return { expiresAt, sinVencimiento, maxUsos: config.maxUsos };
+}
+
+export async function regenerateOpenInvitationToken(
+  auth: AuthContext,
+  invitationId: number,
+): Promise<{ token: string; invitationId: number }> {
+  const db = await getDatabase();
+  const scope = managedInvitationWhere(auth);
+  const token = generateInvitationToken();
+  const tokenHash = await hashToken(token);
+  const result = await db
+    .prepare(`
+      UPDATE invitaciones
+      SET token_hash = ?
+      WHERE id = ? AND tipo = ? AND ${scope.sql}
+    `)
+    .bind(tokenHash, invitationId, INVITATION_TYPE_OPEN_REGISTER, ...scope.params)
+    .run();
+
+  if ((result.meta.changes ?? 0) !== 1) {
+    throw new InvitationUnavailableError("not_found");
+  }
+
+  return { token, invitationId };
+}
+
 export async function listRegistrationInvitations(
   auth: AuthContext,
 ): Promise<RegistrationInvitationListItem[]> {
@@ -336,11 +567,9 @@ export async function listRegistrationInvitations(
 export async function listAdminInvitations(
   auth: AuthContext,
 ): Promise<AdminInvitationListItem[]> {
-  if (auth.user.role !== "SUPERADMIN") {
-    throw new InvitationUnavailableError("unavailable");
-  }
-
   const db = await getDatabase();
+  const scope = managedInvitationWhere(auth, "i");
+
   const result = await db
     .prepare(`
       SELECT
@@ -349,6 +578,9 @@ export async function listAdminInvitations(
         i.estado,
         i.expires_at,
         i.used_at,
+        i.max_usos,
+        i.usos,
+        i.sin_vencimiento,
         NULLIF(
           TRIM(COALESCE(creador.nombres, '') || ' ' || COALESCE(creador.apellidos, '')),
           ''
@@ -370,16 +602,74 @@ export async function listAdminInvitations(
       LEFT JOIN usuarios creador ON creador.id = i.creado_por_usuario_fk
       LEFT JOIN usuarios propietaria
         ON propietaria.id = COALESCE(i.propietario_psicologa_fk, c.propietario_psicologa_fk)
-      WHERE i.tipo IN (?, ?)
+      WHERE i.tipo IN (?, ?, ?) AND ${scope.sql}
       ORDER BY i.id DESC
     `)
-    .bind(INVITATION_TYPE_REGISTER, INVITATION_TYPE_UPDATE)
-    .all<Omit<AdminInvitationListItem, "estado"> & { estado: string }>();
+    .bind(
+      INVITATION_TYPE_REGISTER,
+      INVITATION_TYPE_UPDATE,
+      INVITATION_TYPE_OPEN_REGISTER,
+      ...scope.params,
+    )
+    .all<
+      Omit<
+        AdminInvitationListItem,
+        "estado" | "sin_vencimiento" | "usos" | "registrados"
+      > & {
+        estado: string;
+        usos: number | null;
+        sin_vencimiento: number;
+      }
+    >();
 
-  return result.results.map((row) => ({
-    ...row,
-    estado: stateOf(row),
-  }));
+  const usageResult = await db
+    .prepare(`
+      SELECT
+        u.invitacion_fk,
+        u.created_at,
+        c.id AS candidate_id,
+        NULLIF(
+          TRIM(COALESCE(c.nombres, '') || ' ' || COALESCE(c.apellidos, '')),
+          ''
+        ) AS nombre,
+        c.email
+      FROM invitaciones_usos u
+      INNER JOIN invitaciones i ON i.id = u.invitacion_fk
+      INNER JOIN candidatos c ON c.id = u.candidato_fk
+      WHERE i.tipo = ? AND ${scope.sql}
+      ORDER BY u.id DESC
+    `)
+    .bind(INVITATION_TYPE_OPEN_REGISTER, ...scope.params)
+    .all<{
+      invitacion_fk: number;
+      created_at: string;
+      candidate_id: number;
+      nombre: string | null;
+      email: string | null;
+    }>();
+
+  const registradosByInvitation = new Map<number, OpenInvitationRegistration[]>();
+  for (const usage of usageResult.results) {
+    const list = registradosByInvitation.get(usage.invitacion_fk) ?? [];
+    list.push({
+      candidate_id: usage.candidate_id,
+      nombre: usage.nombre ?? `Aspirante #${usage.candidate_id}`,
+      email: usage.email,
+      fecha: usage.created_at,
+    });
+    registradosByInvitation.set(usage.invitacion_fk, list);
+  }
+
+  return result.results.map((row) => {
+    const usos = row.usos ?? 0;
+    return {
+      ...row,
+      usos,
+      sin_vencimiento: Boolean(row.sin_vencimiento),
+      registrados: registradosByInvitation.get(row.id) ?? [],
+      estado: stateOf({ ...row, usos }),
+    };
+  });
 }
 
 export async function countExpiringAdminInvitations(
@@ -398,6 +688,7 @@ export async function countExpiringAdminInvitations(
         AND used_at IS NULL
         AND datetime(expires_at) > datetime('now')
         AND datetime(expires_at) <= datetime('now', '+7 days')
+        AND (max_usos IS NULL OR usos < max_usos)
     `)
     .first<{ total: number }>();
 
@@ -585,6 +876,9 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
         i.estado,
         i.expires_at,
         i.used_at,
+        i.max_usos,
+        i.usos,
+        i.sin_vencimiento,
         i.propietario_psicologa_fk,
         c.id AS candidate_id,
         c.nombres,
@@ -612,6 +906,9 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
       estado: string;
       expires_at: string;
       used_at: string | null;
+      max_usos: number | null;
+      usos: number;
+      sin_vencimiento: number;
       propietario_psicologa_fk: number | null;
       candidate_id: number | null;
       nombres: string | null;
@@ -634,15 +931,20 @@ export async function getInvitationForm(token: string): Promise<InvitationLookup
   const state = stateOf(row);
   if (state !== "active") return { status: state };
 
-  if (row.tipo === INVITATION_TYPE_REGISTER) {
+  if (row.tipo === INVITATION_TYPE_REGISTER || row.tipo === INVITATION_TYPE_OPEN_REGISTER) {
     return {
       status: "ok",
       invitationId: row.id,
       tipo: "Invitacion",
-      registration: { kind: "register", propietario_psicologa_fk: row.propietario_psicologa_fk ?? null },
+      registration: {
+        kind: "register",
+        propietario_psicologa_fk: row.propietario_psicologa_fk ?? null,
+        openLink: row.tipo === INVITATION_TYPE_OPEN_REGISTER,
+      },
     };
   }
 
+  if (row.tipo !== INVITATION_TYPE_UPDATE) return { status: "not_found" };
   if (!row.candidate_id) return { status: "not_found" };
 
   const [cargos, profesiones] = await Promise.all([
@@ -850,7 +1152,9 @@ export async function completeRegistrationInvitation(
   const tokenHash = await hashToken(token);
   const row = await db
     .prepare(`
-      SELECT id, tipo, estado, expires_at, used_at, creado_por_usuario_fk, propietario_psicologa_fk
+      SELECT
+        id, tipo, estado, expires_at, used_at,
+        max_usos, usos, sin_vencimiento, creado_por_usuario_fk, propietario_psicologa_fk
       FROM invitaciones
       WHERE token_hash = ?
       LIMIT 1
@@ -862,12 +1166,18 @@ export async function completeRegistrationInvitation(
       estado: string;
       expires_at: string;
       used_at: string | null;
+      max_usos: number | null;
+      usos: number;
+      sin_vencimiento: number;
       creado_por_usuario_fk: number | null;
       propietario_psicologa_fk: number | null;
     }>();
 
   if (!row) throw new InvitationUnavailableError("not_found");
-  if (row.tipo !== INVITATION_TYPE_REGISTER) throw new InvitationUnavailableError("unavailable");
+  const isOpenLink = row.tipo === INVITATION_TYPE_OPEN_REGISTER;
+  if (row.tipo !== INVITATION_TYPE_REGISTER && !isOpenLink) {
+    throw new InvitationUnavailableError("unavailable");
+  }
   if (stateOf(row) !== "active") throw new InvitationUnavailableError("unavailable");
 
   const { cargoIds } = await assertInvitationCatalogs(db, input);
@@ -898,15 +1208,29 @@ export async function completeRegistrationInvitation(
     );
   }
 
-  const claim = await db
-    .prepare(`
-      UPDATE invitaciones
-      SET estado = 'used', used_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND estado = 'active' AND used_at IS NULL
-        AND datetime(expires_at) > datetime('now')
-    `)
-    .bind(row.id)
-    .run();
+  // El cupo (o el enlace de un solo uso) se reclama de forma atómica antes de
+  // escribir, para que dos envíos simultáneos no superen el límite ni
+  // reutilicen el mismo enlace.
+  const claim = isOpenLink
+    ? await db
+        .prepare(`
+          UPDATE invitaciones
+          SET usos = usos + 1
+          WHERE id = ? AND tipo = ? AND estado = 'active'
+            AND max_usos IS NOT NULL AND usos < max_usos
+            AND (sin_vencimiento = 1 OR datetime(expires_at) > datetime('now'))
+        `)
+        .bind(row.id, INVITATION_TYPE_OPEN_REGISTER)
+        .run()
+    : await db
+        .prepare(`
+          UPDATE invitaciones
+          SET estado = 'used', used_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND estado = 'active' AND used_at IS NULL
+            AND datetime(expires_at) > datetime('now')
+        `)
+        .bind(row.id)
+        .run();
 
   if ((claim.meta.changes ?? 0) !== 1) {
     throw new InvitationUnavailableError("unavailable");
@@ -953,7 +1277,13 @@ export async function completeRegistrationInvitation(
     }
 
     const statements: D1PreparedStatement[] = [
-      db.prepare("UPDATE invitaciones SET candidato_fk = ? WHERE id = ?").bind(candidateId, row.id),
+      isOpenLink
+        ? db
+            .prepare("INSERT INTO invitaciones_usos (invitacion_fk, candidato_fk) VALUES (?, ?)")
+            .bind(row.id, candidateId)
+        : db
+            .prepare("UPDATE invitaciones SET candidato_fk = ? WHERE id = ?")
+            .bind(candidateId, row.id),
       ...cargoIds.map((cargoId) =>
         db.prepare("INSERT INTO candidatos_cargo (candidato_fk, cargo_fk) VALUES (?, ?)").bind(candidateId, cargoId),
       ),
@@ -962,7 +1292,9 @@ export async function completeRegistrationInvitation(
           .prepare("INSERT OR IGNORE INTO candidatos_cuoc (candidato_fk, codigo, nombre, denominacion) VALUES (?, ?, ?, ?)")
           .bind(candidateId, prof.codigo, prof.nombre, prof.denominacion),
       ),
-      invitationCompletedNotificationStatement(db, row.id, candidateId),
+      isOpenLink
+        ? openInvitationCompletedNotificationStatement(db, row.id, candidateId)
+        : invitationCompletedNotificationStatement(db, row.id, candidateId),
     ];
 
     await db.batch(statements);
@@ -971,11 +1303,19 @@ export async function completeRegistrationInvitation(
     if (candidateId) {
       await db.prepare("DELETE FROM candidatos WHERE id = ?").bind(candidateId).run().catch(() => undefined);
     }
-    await db
-      .prepare("UPDATE invitaciones SET estado = 'active', used_at = NULL, candidato_fk = NULL WHERE id = ?")
-      .bind(row.id)
-      .run()
-      .catch(() => undefined);
+    if (isOpenLink) {
+      await db
+        .prepare("UPDATE invitaciones SET usos = MAX(usos - 1, 0) WHERE id = ? AND tipo = ?")
+        .bind(row.id, INVITATION_TYPE_OPEN_REGISTER)
+        .run()
+        .catch(() => undefined);
+    } else {
+      await db
+        .prepare("UPDATE invitaciones SET estado = 'active', used_at = NULL, candidato_fk = NULL WHERE id = ?")
+        .bind(row.id)
+        .run()
+        .catch(() => undefined);
+    }
     throw error;
   }
 }

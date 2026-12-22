@@ -1,10 +1,16 @@
-import { redirect } from "next/navigation";
 import { requirePageAuth } from "@/lib/auth/auth";
+import { listActivePsychologists } from "@/lib/db/candidates";
 import InvitationsAdmin from "./invitations-admin";
 
 export default async function InvitationsPage() {
   const auth = await requirePageAuth();
-  if (auth.user.role !== "SUPERADMIN") redirect("/dashboard");
+  const isSuperAdmin = auth.user.role === "SUPERADMIN";
+  const psicologas = isSuperAdmin
+    ? (await listActivePsychologists()).map((psychologist) => ({
+        value: String(psychologist.id),
+        label: `${psychologist.nombres} ${psychologist.apellidos}`,
+      }))
+    : [];
 
-  return <InvitationsAdmin />;
+  return <InvitationsAdmin isSuperAdmin={isSuperAdmin} psicologas={psicologas} />;
 }

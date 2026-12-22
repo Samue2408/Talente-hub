@@ -7,7 +7,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 - Next.js 16 + TS + Tailwind v4 sobre Cloudflare Workers (OpenNext). D1 = BD, R2 = CVs.
 - Flujos implementados: login/sesiones/rate limit, admin de psicólogas, aspirantes (lista/filtros/paginación/edad/ficha/edición), CUOC + profesión manual, género opcional, asignación/transferencia (SUPERADMIN), CV en R2, invitaciones (actualización/registro, revocar/reemitir), dashboard por rol, catálogos CRUD, notificaciones, soporte y restablecimiento forzado de contraseña.
-- Migraciones `0001`–`0012`: aplicadas en **local y remoto**. `0013`: aplicada solo en **local** (pendiente en remoto). `0006` garantiza correo único por propietaria (`NULL` permite repetidos en no asignados).
+- Migraciones `0001`–`0012`: aplicadas en **local y remoto**. `0013` y `0014`: aplicadas solo en **local** (pendientes en remoto; `0013` sí está en la D1 de preview). `0006` garantiza correo único por propietaria (`NULL` permite repetidos en no asignados).
 - Producción: Worker activo `talent-hub` (`https://talent-hub.simm.workers.dev`, deploy manual). Worker legado `talente-hub` aún existe con build viejo; no usarlo. D1/R2 conservan nombre `talente-*` (`talente-hub-db`, `talente-hub-cvs`). `SETUP_SECRET` existe en `talente-hub` legado; falta confirmarlo/cargarlo en `talent-hub` (requiere autorización).
 - Worker cron `talent-hub-notification-expiry` (13:00 UTC / 08:00 CO) existe en código/config pero **no está desplegado**.
 - Remoto tiene datos reales (usuarios/aspirantes/invitaciones); no asumir que está limpio.
@@ -40,6 +40,7 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 - Invitación pública: sin campo ni catálogo de etiquetas (las asigna la psicóloga); al actualizar se conservan las etiquetas existentes y al registrarse el aspirante queda sin etiquetas. Ayuda de CV: "Súbela sin certificados y procura que tenga máximo 2 páginas" (invitación, formulario interno y gestor de CV).
 - Campo de CV unificado: nuevo primitivo `src/components/cv-upload-hub.tsx` (fila con estado ya guardado en verde + descarga, ficha del archivo elegido con acciones Seleccionar/Cambiar/Quitar y notas de ayuda) usado en formulario interno crear/editar, invitación registro/actualización y gestor de la ficha. Reglas puras de formato movidas a `src/lib/storage/cv-format.ts` (reexportadas desde `cvs.ts`), con validación de extensión/tamaño también en cliente. Layout responsivo por container query (`@container` + `@md:`), no por viewport. Verificado con tsc, build y capturas en claro/oscuro/móvil y estado de error.
 - Worker Previews (ramas/PRs): no heredan bindings de producción. Bloque `previews` en `wrangler.jsonc` usa D1 aislada `talente-hub-db-preview` (`8987ef15-112a-4b31-ba7b-76a4694893c9`), clon de producción con datos copiados y `0013` aplicada; R2/`IMAGES`/`WORKER_SELF_REFERENCE` siguen apuntando a recursos reales. `wrangler.preview-migrations.jsonc` apunta a la D1 de preview para `npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc`. Antes la Preview no tenía bindings (login 500).
+- Enlaces abiertos de registro (`tipo='RegistroAbierto'`): `0014` agrega `max_usos/usos/sin_vencimiento` y `invitaciones_usos`. En `/invitaciones` (PSICOLOGA: los que creó; SUPERADMIN: todos) se crean con límite 1–10000 y vigencia 7/14/30 días o sin vencimiento, se desactivan/reactivan/amplían, se regenera el token (conserva usos y registrados) y se ven registrados. Consumo atómico (`usos+1` si `usos<max_usos`), estados `inactive`/`exhausted`; notificación a la dueña por registro. Endpoints `/api/open-invitations`, `/api/open-invitations/[id]`; `GET /api/admin/invitations` ahora también para PSICOLOGA con alcance propio. Verificado con tsc, build y pruebas locales (límite, concurrencia, conflicto sin consumir cupo, UI); datos temporales borrados.
 
 ## Operación / errores a evitar
 
@@ -54,6 +55,6 @@ Reglas permanentes → `AGENTS.md`. Visión y reglas de negocio → `PROJECT_CON
 
 1. Con autorización: cargar `SETUP_SECRET` en Worker `talent-hub`, desplegar app y desplegar cron `talent-hub-notification-expiry`.
 2. Decidir retiro/limpieza del Worker legado `talente-hub`.
-3. Con autorización: aplicar `0013` en remoto (`wrangler d1 migrations apply talente-hub-db --remote`) antes de desplegar código que la use.
+3. Con autorización: aplicar `0013` y `0014` en remoto (`wrangler d1 migrations apply talente-hub-db --remote`) antes de desplegar código que las use; `0014` también en la D1 de preview si se prueba la rama.
 4. Próximos de producto: dashboard avanzado/archivo-estados (requiere columnas/autorización), dominio propio y rotación de `SETUP_SECRET`.
 5. Al terminar pruebas en Preview: decidir si se conserva `talente-hub-db-preview` o se elimina (`wrangler d1 delete talente-hub-db-preview`) y se revierte el binding en `wrangler.jsonc`.

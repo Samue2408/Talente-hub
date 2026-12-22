@@ -21,6 +21,8 @@ import type { InvitationFormCandidate } from "@/lib/db/invitations";
 type InvitationFormProps = {
   token: string;
   mode: "update" | "register";
+  /** Enlace abierto reutilizable: el enlace no se consume al enviar. */
+  openLink?: boolean;
   candidate?: InvitationFormCandidate;
   nivelesAcademicos: SelectHubOption[];
   disponibilidades: SelectHubOption[];
@@ -30,6 +32,7 @@ type InvitationFormProps = {
 export default function InvitationForm({
   token,
   mode,
+  openLink = false,
   candidate,
   nivelesAcademicos,
   disponibilidades,
@@ -162,7 +165,9 @@ export default function InvitationForm({
         </FeedbackBanner>
         {cvMessage && <FeedbackBanner tone="error">{cvMessage}</FeedbackBanner>}
         <p className="text-sm text-(--muted)">
-          Ya puedes cerrar esta página. Este enlace quedó utilizado y no volverá a funcionar.
+          {openLink
+            ? "Ya puedes cerrar esta página."
+            : "Ya puedes cerrar esta página. Este enlace quedó utilizado y no volverá a funcionar."}
         </p>
       </div>
     );
@@ -326,7 +331,11 @@ export default function InvitationForm({
       </div>
 
       <div className="flex flex-col gap-2 border-t border-(--border) pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-(--muted)">Al guardar, el enlace quedará utilizado.</p>
+        <p className="text-xs text-(--muted)">
+          {openLink
+            ? "Al guardar, tu registro quedará enviado."
+            : "Al guardar, el enlace quedará utilizado."}
+        </p>
         <ButtonsHub type="submit" variant="primary" disabled={submitting} className="w-full sm:w-auto">
           {submitting ? "Guardando" : isRegister ? "Enviar registro" : "Guardar mis datos"}
         </ButtonsHub>
