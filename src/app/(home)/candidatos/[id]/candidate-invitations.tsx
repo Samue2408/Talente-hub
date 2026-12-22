@@ -18,6 +18,8 @@ const stateLabels: Record<InvitationState, string> = {
   used: "Usado",
   revoked: "Revocado",
   expired: "Vencido",
+  inactive: "Desactivado",
+  exhausted: "Límite alcanzado",
 };
 
 const stateTones: Record<InvitationState, PillTone> = {
@@ -25,6 +27,8 @@ const stateTones: Record<InvitationState, PillTone> = {
   used: "muted",
   revoked: "muted",
   expired: "warning",
+  inactive: "muted",
+  exhausted: "warning",
 };
 
 function formatDate(value: string): string {

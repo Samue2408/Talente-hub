@@ -12,24 +12,39 @@ import ButtonsHub from "@/components/buttons-hub";
 import FeedbackBanner from "@/components/feedback-banner";
 import { Pill, type PillTone } from "@/components/availability-pill";
 import DataTable, { type DataTableColumn } from "@/components/data-table";
+import InputsHub from "@/components/inputs-hub";
 import ModalHub from "@/components/modal-hub";
 import PageContainer from "@/components/page-container";
 import PageHeader from "@/components/page-header";
-import SelectsHub from "@/components/selects-hub";
+import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
 import SurfaceCard from "@/components/surface-card";
 import TableFilterSelect from "@/components/table-filter-select";
+import {
+  OPEN_INVITATION_MAX_USOS_MAX,
+  OPEN_INVITATION_MAX_USOS_MIN,
+} from "@/lib/invitation-limits";
 import type {
   AdminInvitationListItem,
   InvitationState,
 } from "@/lib/db/invitations";
+import RegistrationInvitationDialog from "../candidatos/registration-invitation-dialog";
 
 type ApiError = { error?: string };
+
+type InvitationsAdminProps = {
+  isSuperAdmin: boolean;
+  psicologas: SelectHubOption[];
+};
+
+const OPEN_REGISTER_TYPE = "RegistroAbierto";
 
 const stateLabels: Record<InvitationState, string> = {
   active: "Activa",
   used: "Usada",
   revoked: "Revocada",
   expired: "Vencida",
+  inactive: "Desactivada",
+  exhausted: "Límite alcanzado",
 };
 
 const stateTones: Record<InvitationState, PillTone> = {
@@ -37,30 +52,58 @@ const stateTones: Record<InvitationState, PillTone> = {
   used: "muted",
   revoked: "muted",
   expired: "warning",
+  inactive: "muted",
+  exhausted: "warning",
 };
 
 function invitationTypeLabel(type: string): string {
-  return type === "Invitacion" ? "Registro" : "Actualización";
+  if (type === OPEN_REGISTER_TYPE) return "Registro abierto";
+  if (type === "Invitacion") return "Registro único";
+  return "Actualización";
+}
+
+function parseDate(value: string): Date {
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+    return new Date(`${value.replace(" ", "T")}Z`);
+  }
+  return new Date(value);
 }
 
 function formatDate(value: string): string {
-  const date = new Date(value);
+  const date = parseDate(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("es", { dateStyle: "medium" }).format(date);
 }
 
-export default function InvitationsAdmin() {
+export default function InvitationsAdmin({
+  isSuperAdmin,
+  psicologas,
+}: InvitationsAdminProps) {
   const [invitations, setInvitations] = useState<AdminInvitationListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [stateFilter, setStateFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [ownerFilter, setOwnerFilter] = useState("");
-  const [selectedInvitation, setSelectedInvitation] =
-    useState<AdminInvitationListItem | null>(null);
+
+  const [reissueTarget, setReissueTarget] = useState<AdminInvitationListItem | null>(null);
   const [expiresInDays, setExpiresInDays] = useState("7");
   const [reissuing, setReissuing] = useState(false);
+
+  const [activateTarget, setActivateTarget] = useState<AdminInvitationListItem | null>(null);
+  const [activationMaxUsos, setActivationMaxUsos] = useState("10");
+  const [activationExpires, setActivationExpires] = useState("never");
+  const [activating, setActivating] = useState(false);
+
+  const [regenerateTarget, setRegenerateTarget] = useState<AdminInvitationListItem | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
+
+  const [registrationsTarget, setRegistrationsTarget] = useState<AdminInvitationListItem | null>(
+    null,
+  );
+  const [rowBusyId, setRowBusyId] = useState<number | null>(null);
   const [modalError, setModalError] = useState("");
   const [createdLink, setCreatedLink] = useState("");
   const [copied, setCopied] = useState(false);
@@ -94,9 +137,7 @@ export default function InvitationsAdmin() {
   const ownerOptions = useMemo(() => {
     const namesById = new Map<number, string>();
     for (const invitation of invitations) {
-      if (
-        invitation.propietario_psicologa_fk !== null
-      ) {
+      if (invitation.propietario_psicologa_fk !== null) {
         namesById.set(
           invitation.propietario_psicologa_fk,
           invitation.propietario_nombre ??
@@ -136,6 +177,201 @@ export default function InvitationsAdmin() {
     setOwnerFilter("");
   };
 
+  function resetModal() {
+    setReissueTarget(null);
+    setActivateTarget(null);
+    setRegenerateTarget(null);
+    setRegistrationsTarget(null);
+    setModalError("");
+    setCreatedLink("");
+    setCopied(false);
+  }
+
+  function closeModal() {
+    if (reissuing || activating || regenerating) return;
+    resetModal();
+  }
+
+  function openReissue(invitation: AdminInvitationListItem) {
+    resetModal();
+    setExpiresInDays("7");
+    setReissueTarget(invitation);
+  }
+
+  function openActivate(invitation: AdminInvitationListItem) {
+    resetModal();
+    const suggested =
+      invitation.estado === "exhausted"
+        ? invitation.usos + 10
+        : Math.max(invitation.max_usos ?? 10, invitation.usos + 1);
+    setActivationMaxUsos(String(Math.min(suggested, OPEN_INVITATION_MAX_USOS_MAX)));
+    setActivationExpires(invitation.sin_vencimiento ? "never" : "7");
+    setActivateTarget(invitation);
+  }
+
+  function openRegenerate(invitation: AdminInvitationListItem) {
+    resetModal();
+    setRegenerateTarget(invitation);
+  }
+
+  function openRegistrations(invitation: AdminInvitationListItem) {
+    resetModal();
+    setRegistrationsTarget(invitation);
+  }
+
+  async function deactivateInvitation(invitation: AdminInvitationListItem) {
+    setRowBusyId(invitation.id);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/open-invitations/${invitation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "deactivate" }),
+      });
+      const data = (await response.json()) as ApiError;
+      if (!response.ok) {
+        throw new Error(data.error ?? "No se pudo desactivar el enlace");
+      }
+      await loadInvitations();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Error inesperado al desactivar el enlace",
+      );
+    } finally {
+      setRowBusyId(null);
+    }
+  }
+
+  async function activateInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activateTarget) return;
+
+    const max = Number(activationMaxUsos);
+    if (
+      !Number.isInteger(max) ||
+      max < OPEN_INVITATION_MAX_USOS_MIN ||
+      max > OPEN_INVITATION_MAX_USOS_MAX
+    ) {
+      setModalError(
+        `El límite debe ser un número entero entre ${OPEN_INVITATION_MAX_USOS_MIN} y ${OPEN_INVITATION_MAX_USOS_MAX}.`,
+      );
+      return;
+    }
+    if (max <= activateTarget.usos) {
+      setModalError(
+        `El límite debe ser mayor que los registros ya realizados (${activateTarget.usos}).`,
+      );
+      return;
+    }
+
+    setActivating(true);
+    setModalError("");
+    try {
+      const response = await fetch(`/api/open-invitations/${activateTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "activate",
+          maxUsos: max,
+          expiresInDays: activationExpires === "never" ? null : Number(activationExpires),
+        }),
+      });
+      const data = (await response.json()) as ApiError;
+      if (!response.ok) {
+        throw new Error(data.error ?? "No se pudo activar el enlace");
+      }
+      resetModal();
+      await loadInvitations();
+    } catch (error) {
+      setModalError(
+        error instanceof Error ? error.message : "Error inesperado al activar el enlace",
+      );
+    } finally {
+      setActivating(false);
+    }
+  }
+
+  async function regenerateInvitation() {
+    if (!regenerateTarget) return;
+
+    setRegenerating(true);
+    setModalError("");
+    setCreatedLink("");
+    setCopied(false);
+    try {
+      const response = await fetch(`/api/open-invitations/${regenerateTarget.id}`, {
+        method: "POST",
+      });
+      const data = (await response.json()) as { token?: string } & ApiError;
+      if (!response.ok || !data.token) {
+        throw new Error(data.error ?? "No se pudo regenerar el enlace");
+      }
+      setCreatedLink(`${window.location.origin}/invitacion/${data.token}`);
+      await loadInvitations();
+    } catch (error) {
+      setModalError(
+        error instanceof Error ? error.message : "Error inesperado al regenerar el enlace",
+      );
+    } finally {
+      setRegenerating(false);
+    }
+  }
+
+  async function reissueInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reissueTarget) return;
+
+    setReissuing(true);
+    setModalError("");
+    setCreatedLink("");
+    setCopied(false);
+    try {
+      const response = await fetch(`/api/admin/invitations/${reissueTarget.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresInDays: Number(expiresInDays) }),
+      });
+      const data = (await response.json()) as { token?: string } & ApiError;
+      if (!response.ok || !data.token) {
+        throw new Error(data.error ?? "No se pudo reemitir el enlace");
+      }
+      setCreatedLink(`${window.location.origin}/invitacion/${data.token}`);
+      await loadInvitations();
+    } catch (error) {
+      setModalError(
+        error instanceof Error ? error.message : "Error inesperado al reemitir",
+      );
+    } finally {
+      setReissuing(false);
+    }
+  }
+
+  async function copyLink() {
+    if (!createdLink) return;
+
+    try {
+      await navigator.clipboard.writeText(createdLink);
+      setCopied(true);
+      return;
+    } catch {
+      const input = linkInputRef.current;
+      if (!input) {
+        setModalError("No se pudo copiar. Selecciona el enlace y cópialo.");
+        return;
+      }
+      input.focus();
+      input.select();
+      try {
+        if (!document.execCommand("copy")) {
+          throw new Error("copy_failed");
+        }
+        setCopied(true);
+      } catch {
+        setModalError("No se pudo copiar. Selecciona el enlace y cópialo.");
+      }
+    }
+  }
+
   const filters = (
     <div
       id="admin-invitations-filters"
@@ -153,9 +389,11 @@ export default function InvitationsAdmin() {
         value={stateFilter}
         options={[
           { value: "active", label: "Activas" },
+          { value: "inactive", label: "Desactivadas" },
+          { value: "exhausted", label: "Límite alcanzado" },
+          { value: "expired", label: "Vencidas" },
           { value: "used", label: "Usadas" },
           { value: "revoked", label: "Revocadas" },
-          { value: "expired", label: "Vencidas" },
         ]}
         onChange={setStateFilter}
         fullWidth
@@ -166,7 +404,8 @@ export default function InvitationsAdmin() {
         allLabel="Tipo: todos"
         value={typeFilter}
         options={[
-          { value: "Invitacion", label: "Registro" },
+          { value: "Invitacion", label: "Registro único" },
+          { value: "RegistroAbierto", label: "Registro abierto" },
           { value: "Actualizacion", label: "Actualización" },
         ]}
         onChange={setTypeFilter}
@@ -226,7 +465,12 @@ export default function InvitationsAdmin() {
       id: "candidate",
       header: "Aspirante",
       render: (invitation) =>
-        invitation.candidato_nombre ? (
+        invitation.tipo === OPEN_REGISTER_TYPE ? (
+          <span className="flex flex-col">
+            <span>Varios aspirantes</span>
+            <span className="text-xs text-(--muted)">Enlace reutilizable</span>
+          </span>
+        ) : invitation.candidato_nombre ? (
           <span className="flex flex-col">
             <span className="font-medium">{invitation.candidato_nombre}</span>
             <span className="text-xs text-(--muted)">{invitation.candidato_email}</span>
@@ -276,11 +520,29 @@ export default function InvitationsAdmin() {
       sortValue: (invitation) => invitation.estado,
     },
     {
+      id: "usages",
+      header: "Usos",
+      render: (invitation) =>
+        invitation.tipo === OPEN_REGISTER_TYPE ? (
+          <span className="text-sm tabular-nums">
+            {invitation.usos} / {invitation.max_usos ?? "—"}
+          </span>
+        ) : (
+          <span className="text-(--muted)">—</span>
+        ),
+      sortLabel: "Usos",
+      sortValue: (invitation) => invitation.usos,
+    },
+    {
       id: "expiry",
       header: "Vigencia",
       render: (invitation) => (
         <span className="flex flex-col text-sm">
-          <span>Vence {formatDate(invitation.expires_at)}</span>
+          <span>
+            {invitation.sin_vencimiento
+              ? "Sin vencimiento"
+              : `Vence ${formatDate(invitation.expires_at)}`}
+          </span>
           {invitation.used_at && (
             <span className="text-xs text-(--muted)">
               Usada {formatDate(invitation.used_at)}
@@ -289,84 +551,58 @@ export default function InvitationsAdmin() {
         </span>
       ),
       sortLabel: "Vigencia",
-      sortValue: (invitation) => invitation.expires_at,
+      sortValue: (invitation) =>
+        invitation.sin_vencimiento ? "9999" : invitation.expires_at,
     },
   ];
 
-  async function reissueInvitation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedInvitation) return;
-
-    setReissuing(true);
-    setModalError("");
-    setCreatedLink("");
-    setCopied(false);
-    try {
-      const response = await fetch(
-        `/api/admin/invitations/${selectedInvitation.id}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ expiresInDays: Number(expiresInDays) }),
-        },
-      );
-      const data = (await response.json()) as { token?: string } & ApiError;
-      if (!response.ok || !data.token) {
-        throw new Error(data.error ?? "No se pudo reemitir el enlace");
-      }
-
-      setCreatedLink(`${window.location.origin}/invitacion/${data.token}`);
-      await loadInvitations();
-    } catch (error) {
-      setModalError(
-        error instanceof Error ? error.message : "Error inesperado al reemitir",
-      );
-    } finally {
-      setReissuing(false);
-    }
-  }
-
-  async function copyLink() {
-    if (!createdLink) return;
-
-    try {
-      await navigator.clipboard.writeText(createdLink);
-      setCopied(true);
-      return;
-    } catch {
-      const input = linkInputRef.current;
-      if (!input) {
-        setModalError("No se pudo copiar. Selecciona el enlace y cópialo.");
-        return;
-      }
-      input.focus();
-      input.select();
-      try {
-        if (!document.execCommand("copy")) {
-          throw new Error("copy_failed");
-        }
-        setCopied(true);
-      } catch {
-        setModalError("No se pudo copiar. Selecciona el enlace y cópialo.");
-      }
-    }
-  }
-
-  function closeReissue() {
-    if (reissuing) return;
-    setSelectedInvitation(null);
-    setExpiresInDays("7");
-    setModalError("");
-    setCreatedLink("");
-    setCopied(false);
+  function renderCreatedLink(successMessage: string) {
+    return (
+      <div className="space-y-3">
+        <FeedbackBanner tone="success">{successMessage}</FeedbackBanner>
+        <input
+          ref={linkInputRef}
+          readOnly
+          value={createdLink}
+          aria-label="Enlace nuevo de invitación"
+          className="ui-field-control mt-0 w-full text-xs"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <p className="text-xs text-(--muted)">
+          Cópialo ahora; no se podrá recuperar después.
+        </p>
+        <div className="flex justify-end gap-2">
+          <ButtonsHub variant="ghost" onClick={closeModal}>
+            Cerrar
+          </ButtonsHub>
+          <ButtonsHub variant="secondary" onClick={copyLink}>
+            {copied ? "Copiado" : "Copiar enlace"}
+          </ButtonsHub>
+        </div>
+      </div>
+    );
   }
 
   return (
     <PageContainer>
       <PageHeader
         title="Invitaciones"
-        description="Consulta el estado de los enlaces y emite uno nuevo cuando haga falta."
+        description={
+          isSuperAdmin
+            ? "Consulta y gestiona los enlaces de registro y actualización del equipo."
+            : "Gestiona tus enlaces de registro y actualización."
+        }
+        actions={
+          <RegistrationInvitationDialog
+            canAssignOwner={isSuperAdmin}
+            psicologas={psicologas}
+            triggerLabel="Nuevo enlace"
+            onCreated={() => void loadInvitations()}
+          />
+        }
       />
+
+      {actionError && <FeedbackBanner tone="error">{actionError}</FeedbackBanner>}
 
       <SurfaceCard
         title="Historial de invitaciones"
@@ -395,6 +631,9 @@ export default function InvitationsAdmin() {
                   : `Psicóloga #${invitation.propietario_psicologa_fk}`),
               invitation.creado_por_nombre ?? "",
               stateLabels[invitation.estado],
+              ...invitation.registrados.map(
+                (registration) => `${registration.nombre} ${registration.email ?? ""}`,
+              ),
             ].join(" ")
           }
           searchId="admin-invitations-search"
@@ -409,61 +648,87 @@ export default function InvitationsAdmin() {
           emptyDescription="Los enlaces de registro y actualización aparecerán aquí."
           noResultsTitle="No se encontraron invitaciones con esos filtros."
           actionsHeader="Acción"
-          renderActions={(invitation) =>
-            invitation.estado === "used" ? (
-              <span className="text-xs text-(--muted)">Ya usada</span>
-            ) : (
+          renderActions={(invitation) => {
+            if (invitation.tipo === OPEN_REGISTER_TYPE) {
+              const busy = rowBusyId === invitation.id;
+              return (
+                <div className="flex flex-wrap items-center gap-2">
+                  {invitation.estado === "active" ? (
+                    <ButtonsHub
+                      variant="secondary"
+                      icon="pause"
+                      ariaLabel={`Desactivar enlace abierto ${invitation.id}`}
+                      disabled={busy}
+                      onClick={() => void deactivateInvitation(invitation)}
+                    >
+                      Desactivar
+                    </ButtonsHub>
+                  ) : (
+                    <ButtonsHub
+                      variant="secondary"
+                      icon="play"
+                      ariaLabel={`Activar enlace abierto ${invitation.id}`}
+                      onClick={() => openActivate(invitation)}
+                    >
+                      {invitation.estado === "exhausted" ? "Ampliar límite" : "Activar"}
+                    </ButtonsHub>
+                  )}
+                  <ButtonsHub
+                    variant="ghost"
+                    icon="users"
+                    ariaLabel={`Ver registrados del enlace abierto ${invitation.id}`}
+                    onClick={() => openRegistrations(invitation)}
+                  >
+                    Registrados
+                  </ButtonsHub>
+                  <ButtonsHub
+                    variant="ghost"
+                    icon="refresh-cw"
+                    ariaLabel={`Regenerar enlace abierto ${invitation.id}`}
+                    title="Generar un enlace nuevo; el anterior dejará de funcionar"
+                    onClick={() => openRegenerate(invitation)}
+                  />
+                </div>
+              );
+            }
+
+            if (invitation.estado === "used") {
+              return <span className="text-xs text-(--muted)">Ya usada</span>;
+            }
+
+            if (!isSuperAdmin) {
+              return <span className="text-xs text-(--muted)">—</span>;
+            }
+
+            return (
               <ButtonsHub
                 variant="secondary"
                 icon="link"
                 ariaLabel={`Reemitir invitación ${invitation.id}`}
                 title="Generar un enlace nuevo"
-                onClick={() => {
-                  setSelectedInvitation(invitation);
-                  setExpiresInDays("7");
-                  setModalError("");
-                  setCreatedLink("");
-                }}
+                onClick={() => openReissue(invitation)}
               >
                 Reemitir
               </ButtonsHub>
-            )
-          }
+            );
+          }}
         />
       </SurfaceCard>
 
       <ModalHub
-        open={selectedInvitation !== null}
-        onClose={closeReissue}
+        open={reissueTarget !== null}
+        onClose={closeModal}
         title="Reemitir invitación"
         description="Se creará un enlace nuevo. Si el enlace actual sigue activo, dejará de funcionar."
         size="md"
       >
-        {selectedInvitation && (
+        {reissueTarget && (
           <div className="space-y-4">
             {modalError && <FeedbackBanner tone="error">{modalError}</FeedbackBanner>}
             {createdLink ? (
-              <div className="space-y-3">
-                <FeedbackBanner tone="success">
-                  {`Enlace nuevo para ${invitationTypeLabel(selectedInvitation.tipo).toLowerCase()}. Cópialo ahora; no se podrá recuperar después.`}
-                </FeedbackBanner>
-                <input
-                  ref={linkInputRef}
-                  readOnly
-                  value={createdLink}
-                  aria-label="Enlace nuevo de invitación"
-                  className="ui-field-control mt-0 w-full text-xs"
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-                <div className="flex justify-end gap-2">
-                  <ButtonsHub variant="ghost" onClick={closeReissue}>
-                    Cerrar
-                  </ButtonsHub>
-                  <ButtonsHub variant="secondary" onClick={copyLink}>
-                    {copied ? "Copiado" : "Copiar enlace"}
-                  </ButtonsHub>
-                </div>
-              </div>
+              renderCreatedLink(
+                `Enlace nuevo para ${invitationTypeLabel(reissueTarget.tipo).toLowerCase()}. Cópialo ahora; no se podrá recuperar después.`,
+              )
             ) : (
               <form onSubmit={reissueInvitation} className="space-y-4">
                 <SelectsHub
@@ -478,7 +743,7 @@ export default function InvitationsAdmin() {
                   onChange={(event) => setExpiresInDays(event.target.value)}
                 />
                 <div className="flex justify-end gap-2">
-                  <ButtonsHub variant="ghost" onClick={closeReissue}>
+                  <ButtonsHub variant="ghost" onClick={closeModal}>
                     Cancelar
                   </ButtonsHub>
                   <ButtonsHub type="submit" variant="primary" disabled={reissuing}>
@@ -489,6 +754,151 @@ export default function InvitationsAdmin() {
             )}
           </div>
         )}
+      </ModalHub>
+
+      <ModalHub
+        open={activateTarget !== null}
+        onClose={closeModal}
+        title={
+          activateTarget?.estado === "exhausted"
+            ? "Ampliar límite de registros"
+            : "Activar enlace abierto"
+        }
+        description="El enlace volverá a funcionar con la nueva configuración."
+        size="md"
+      >
+        {activateTarget && (
+          <form onSubmit={activateInvitation} className="space-y-4">
+            {modalError && <FeedbackBanner tone="error">{modalError}</FeedbackBanner>}
+            <p className="text-sm text-(--muted)">
+              Enlace #{activateTarget.id} · Registros realizados:{" "}
+              <strong className="text-(--foreground)">{activateTarget.usos}</strong>. El nuevo
+              límite debe ser mayor que los registros ya realizados.
+            </p>
+            <InputsHub
+              id="activate-open-max-usos"
+              label="Límite total de registros"
+              name="maxUsos"
+              type="number"
+              min={OPEN_INVITATION_MAX_USOS_MIN}
+              max={OPEN_INVITATION_MAX_USOS_MAX}
+              step={1}
+              required
+              value={activationMaxUsos}
+              onChange={(event) => setActivationMaxUsos(event.target.value)}
+            />
+            <label className="block">
+              <span className="ui-field-label">Vigencia</span>
+              <select
+                className="ui-field-control mt-1.5"
+                value={activationExpires}
+                onChange={(event) => setActivationExpires(event.target.value)}
+              >
+                <option value="never">Sin vencimiento</option>
+                <option value="7">7 días</option>
+                <option value="14">14 días</option>
+                <option value="30">30 días</option>
+              </select>
+            </label>
+            <div className="flex justify-end gap-2">
+              <ButtonsHub variant="ghost" onClick={closeModal}>
+                Cancelar
+              </ButtonsHub>
+              <ButtonsHub type="submit" variant="primary" disabled={activating}>
+                {activating
+                  ? "Activando…"
+                  : activateTarget.estado === "exhausted"
+                    ? "Ampliar límite"
+                    : "Activar enlace"}
+              </ButtonsHub>
+            </div>
+          </form>
+        )}
+      </ModalHub>
+
+      <ModalHub
+        open={regenerateTarget !== null}
+        onClose={closeModal}
+        title="Regenerar enlace abierto"
+        description="Se generará un token nuevo. El enlace anterior dejará de funcionar; se conservan la vigencia, el límite y los registros."
+        size="md"
+      >
+        {regenerateTarget && (
+          <div className="space-y-4">
+            {modalError && <FeedbackBanner tone="error">{modalError}</FeedbackBanner>}
+            {createdLink ? (
+              renderCreatedLink(
+                "Enlace abierto regenerado. El enlace anterior dejó de funcionar; cópialo ahora porque no se podrá recuperar después.",
+              )
+            ) : (
+              <>
+                <p className="text-sm text-(--muted)">
+                  Enlace #{regenerateTarget.id} · {regenerateTarget.usos} de{" "}
+                  {regenerateTarget.max_usos ?? "—"} usos. El nuevo enlace solo se mostrará esta
+                  vez.
+                </p>
+                <div className="flex justify-end gap-2">
+                  <ButtonsHub variant="ghost" onClick={closeModal}>
+                    Cancelar
+                  </ButtonsHub>
+                  <ButtonsHub
+                    variant="primary"
+                    icon="refresh-cw"
+                    disabled={regenerating}
+                    onClick={() => void regenerateInvitation()}
+                  >
+                    {regenerating ? "Generando…" : "Generar enlace nuevo"}
+                  </ButtonsHub>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </ModalHub>
+
+      <ModalHub
+        open={registrationsTarget !== null}
+        onClose={closeModal}
+        title="Aspirantes registrados"
+        description={
+          registrationsTarget
+            ? `Enlace abierto #${registrationsTarget.id} · ${registrationsTarget.usos} de ${
+                registrationsTarget.max_usos ?? "—"
+              } usos`
+            : undefined
+        }
+        size="md"
+      >
+        {registrationsTarget &&
+          (registrationsTarget.registrados.length === 0 ? (
+            <p className="text-sm text-(--muted)">
+              Todavía no hay aspirantes registrados con este enlace.
+            </p>
+          ) : (
+            <ul className="divide-y divide-(--border)">
+              {registrationsTarget.registrados.map((registration) => (
+                <li
+                  key={registration.candidate_id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-(--foreground)">
+                      {registration.nombre}
+                    </p>
+                    <p className="truncate text-xs text-(--muted)">
+                      {registration.email ?? "Sin correo"} · {formatDate(registration.fecha)}
+                    </p>
+                  </div>
+                  <ButtonsHub
+                    variant="ghost"
+                    href={`/candidatos/${registration.candidate_id}`}
+                  >
+                    Ver ficha
+                  </ButtonsHub>
+                </li>
+              ))}
+            </ul>
+          ))}
       </ModalHub>
     </PageContainer>
   );

@@ -41,6 +41,8 @@ import {
   Bell,
   LifeBuoy,
   Settings,
+  Pause,
+  Play,
 } from 'lucide-react';
 import { LucideProps } from 'lucide-react';
 
@@ -84,6 +86,8 @@ const iconMap = {
   'tag': Tag,
   'trash': Trash2,
   'user-round': UserRound,
+  'pause': Pause,
+  'play': Play,
 };
 
 interface IconoDinamicoProps extends Omit<LucideProps, 'ref'> {

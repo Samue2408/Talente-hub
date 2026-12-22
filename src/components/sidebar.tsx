@@ -14,12 +14,12 @@ const mainItems = [
 
 const workspaceItems = [
   { name: "Notificaciones", icon: "bell", link: "/notificaciones" },
+  { name: "Invitaciones", icon: "mail", link: "/invitaciones" },
   { name: "Soporte", icon: "life-buoy", link: "/soporte" },
 ];
 
 const adminItems = [
   { name: "Catálogos", icon: "tag", link: "/catalogos" },
-  { name: "Invitaciones", icon: "mail", link: "/invitaciones" },
   { name: "Usuarios", icon: "user", link: "/usuarios" },
 ];
 

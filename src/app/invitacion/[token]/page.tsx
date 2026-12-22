@@ -34,6 +34,16 @@ const unavailableCopy = {
     description:
       "Este enlace superó su fecha de vigencia. Solicita uno nuevo para continuar.",
   },
+  inactive: {
+    title: "Enlace desactivado",
+    description:
+      "Este enlace está temporalmente desactivado. Intenta más tarde o solicita uno nuevo a tu psicóloga.",
+  },
+  exhausted: {
+    title: "Enlace sin cupos",
+    description:
+      "Este enlace alcanzó su límite de registros. Solicita un nuevo enlace a tu psicóloga.",
+  },
 } as const;
 
 type InvitationPageProps = {
@@ -52,6 +62,7 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
 
   const isUpdate = lookup.status === "ok" && lookup.tipo === "Actualizacion";
   const isRegister = lookup.status === "ok" && lookup.tipo === "Invitacion";
+  const isOpenLink = isRegister && lookup.registration.openLink;
 
   return (
     <main className="min-h-dvh bg-(--background) px-4 py-8 sm:px-8 sm:py-10">
@@ -106,6 +117,7 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
               <InvitationForm
                 token={token}
                 mode="register"
+                openLink={isOpenLink}
                 nivelesAcademicos={toOptions(catalogs.nivelesAcademicos)}
                 disponibilidades={toOptions(catalogs.disponibilidades)}
                 cargos={toOptions(catalogs.cargos)}
@@ -129,7 +141,9 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
         )}
 
         <p className="mt-6 text-center text-xs text-(--muted)">
-          Enlace privado de Talent Hub. No lo compartas con otras personas.
+          {isOpenLink
+            ? "Enlace de registro de Talent Hub."
+            : "Enlace privado de Talent Hub. No lo compartas con otras personas."}
         </p>
       </div>
     </main>
