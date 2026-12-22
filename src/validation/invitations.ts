@@ -55,7 +55,6 @@ export const invitationUpdateSchema = refineCandidateIdentity(
     nivel_academico_fk: z.number().int().positive(),
     disponibilidad_fk: z.number().int().positive(),
     cargos: uniqueIds,
-    tags: uniqueIds,
     profesiones_cuoc: cuocSelections,
   }),
 );
@@ -76,7 +75,6 @@ export const invitationRegisterSchema = refineCandidateIdentity(
     observacion_cand: optionalText,
     notas: optionalText,
     cargos: uniqueIds,
-    tags: uniqueIds,
     profesiones_cuoc: cuocSelections,
   }),
 );

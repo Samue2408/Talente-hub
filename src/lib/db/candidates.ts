@@ -182,7 +182,7 @@ export async function listActivePsychologists(): Promise<CandidatePsychologistOp
   return result.results;
 }
 
-export type PublicCandidateCatalogs = Omit<CandidateCatalogs, "psicologas">;
+export type PublicCandidateCatalogs = Omit<CandidateCatalogs, "psicologas" | "tags">;
 
 /**
  * Catálogos necesarios para el formulario público de invitaciones.
@@ -190,14 +190,12 @@ export type PublicCandidateCatalogs = Omit<CandidateCatalogs, "psicologas">;
  */
 export async function getPublicCatalogs(): Promise<PublicCandidateCatalogs> {
   const db = await getDatabase();
-  const [levels, availabilities, jobs, tags] = await Promise.all([
+  const [levels, availabilities, jobs] = await Promise.all([
     db.prepare("SELECT id, nombre FROM nivel_academico ORDER BY nombre COLLATE NOCASE")
       .all<CandidateCatalogItem>(),
     db.prepare("SELECT id, nombre FROM disponibilidades ORDER BY nombre COLLATE NOCASE")
       .all<CandidateCatalogItem>(),
     db.prepare("SELECT id, nombre FROM cargos ORDER BY nombre COLLATE NOCASE")
-      .all<CandidateCatalogItem>(),
-    db.prepare("SELECT id, nombre FROM tags ORDER BY nombre COLLATE NOCASE")
       .all<CandidateCatalogItem>(),
   ]);
 
@@ -205,7 +203,6 @@ export async function getPublicCatalogs(): Promise<PublicCandidateCatalogs> {
     nivelesAcademicos: levels.results,
     disponibilidades: availabilities.results,
     cargos: jobs.results,
-    tags: tags.results,
   };
 }
 

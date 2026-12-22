@@ -1,10 +1,11 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useRef, useState } from "react";
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import ButtonsHub from "@/components/buttons-hub";
 import CheckboxesHub from "@/components/checkboxes-hub";
 import CuocMultiSelect from "@/components/cuoc-multi-select";
+import CvUploadHub from "@/components/cv-upload-hub";
 import FeedbackBanner from "@/components/feedback-banner";
 import InputsHub from "@/components/inputs-hub";
 import SelectsHub, { type SelectHubOption } from "@/components/selects-hub";
@@ -346,42 +347,19 @@ export default function CandidateForm({
           />
         </div>
 
-        <div className="md:col-span-2 rounded-[var(--control-radius)] border border-(--border) bg-(--surface-muted) p-4">
-          {isEdit && candidate?.cv_object_key && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-(--foreground)">
-                Ya hay una hoja de vida cargada.
-              </p>
-              <ButtonsHub
-                href={`/api/candidates/${candidate.id}/cv`}
-                download
-                variant="secondary"
-                icon="file-text"
-              >
-                Descargar actual
-              </ButtonsHub>
-            </div>
-          )}
-          {isEdit && !candidate?.cv_object_key && (
-            <p className="mb-3 text-sm text-(--muted)">
-              Este aspirante aún no tiene una hoja de vida cargada.
-            </p>
-          )}
-          <label className="block">
-            <span className="ui-field-label">Hoja de vida (opcional)</span>
-            <input
-              id="cv"
-              name="cv"
-              type="file"
-              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="ui-field-control mt-1.5"
-              onChange={(e) => setSelectedCv(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <p className="mt-2 text-xs text-(--muted)">
-            PDF, DOC o DOCX. Máximo 10 MB. {cvHelpText}
-          </p>
-          {selectedCv && <p className="mt-2 text-xs text-(--foreground)">Archivo seleccionado: {selectedCv.name}</p>}
+        <div className="md:col-span-2">
+          <CvUploadHub
+            id="cv"
+            name="cv"
+            value={selectedCv}
+            onChange={setSelectedCv}
+            existing={
+              isEdit && candidate.cv_object_key
+                ? { downloadHref: `/api/candidates/${candidate.id}/cv` }
+                : null
+            }
+            helpText={cvHelpText}
+          />
         </div>
         <div
           className="mt-1 flex flex-wrap items-center justify-end gap-3 border-t border-(--border) pt-4 md:col-span-2"

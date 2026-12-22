@@ -1,37 +1,16 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { CvFormat } from "./cv-format";
 
-export const CV_MAX_BYTES = 10 * 1024 * 1024;
-
-const MIME_BY_EXTENSION: Record<string, string> = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
-
-export const CV_ACCEPT_ATTRIBUTE = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-export type CvFormat = {
-  extension: string;
-  contentType: string;
-};
-
-/**
- * Valida la extensión y, si el navegador la informa, también el tipo MIME.
- * Algunos sistemas envían `file.type` vacío para .doc/.docx, por eso la
- * extensión es la fuente principal.
- */
-export function resolveCvFormat(file: File): CvFormat | null {
-  const name = file.name.toLowerCase();
-  const dotIndex = name.lastIndexOf(".");
-  const extension = dotIndex >= 0 ? name.slice(dotIndex + 1) : "";
-  const contentType = MIME_BY_EXTENSION[extension];
-  if (!contentType) return null;
-
-  const declaredType = file.type.trim().toLowerCase();
-  if (declaredType && declaredType !== contentType) return null;
-
-  return { extension, contentType };
-}
+// Las reglas puras de formato viven en `cv-format.ts` (también las usa la
+// interfaz); se reexportan aquí para que las rutas de API sigan importando
+// desde un solo módulo.
+export {
+  CV_ACCEPT_ATTRIBUTE,
+  CV_MAX_BYTES,
+  cvContentTypeForExtension,
+  resolveCvFormat,
+  type CvFormat,
+} from "./cv-format";
 
 function safeFilename(filename: string): string {
   return filename.replace(/[\\/:*?"<>|]/g, "-").slice(0, 180) || "hoja-de-vida";
@@ -75,10 +54,6 @@ async function storeCv(key: string, file: File, format: CvFormat): Promise<strin
 export async function loadCandidateCv(key: string): Promise<R2ObjectBody | null> {
   const bucket = await getBucket();
   return bucket.get(key);
-}
-
-export function cvContentTypeForExtension(extension: string): string {
-  return MIME_BY_EXTENSION[extension.toLowerCase()] ?? "application/octet-stream";
 }
 
 export async function deleteCandidateCv(key: string): Promise<void> {
